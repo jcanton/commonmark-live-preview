@@ -3,7 +3,7 @@
   "name": "Hard Wrap (list indent)",
   "version": "0.1.0",
   "minAppVersion": "1.10.0",
-  "description": "Transparently hard-wrap markdown files on disk while displaying them as soft-wrapped paragraphs in the editor.",
+  "description": "Show hard-wrapped Markdown as unwrapped paragraphs with 4-space nested lists in the editor, without reformatting files.",
   "author": "alethiophile",
   "isDesktopOnly": false
 }

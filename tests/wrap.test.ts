@@ -1,11 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { unwrap, wrap } from "../src/wrap.js";
+import { unwrap } from "../src/wrap.js";
 
-// Helper: strip trailing newline for easier comparison, then re-add
-function w(text: string, cols: number): string {
-  return wrap(text.endsWith("\n") ? text : text + "\n", cols);
-}
 function u(text: string): string {
   return unwrap(text.endsWith("\n") ? text : text + "\n");
 }
@@ -25,43 +21,6 @@ describe("basic paragraphs", () => {
     assert.equal(unwrap(input), expected);
   });
 
-  it("wraps a long line at the column boundary", () => {
-    const input = "This is a fairly long paragraph that should be wrapped at eighty columns for nice display.\n";
-    const result = wrap(input, 40);
-    for (const line of result.split("\n")) {
-      if (line.length > 0) {
-        assert.ok(line.length <= 40, `Line too long (${line.length}): "${line}"`);
-      }
-    }
-  });
-
-  it("does not break a single long word", () => {
-    const input = "Check https://example.com/very/long/url/that/exceeds/column/width/significantly end.\n";
-    const result = wrap(input, 40);
-    // The URL should appear intact on some line
-    assert.ok(result.includes("https://example.com/very/long/url/that/exceeds/column/width/significantly"));
-  });
-
-  it("round-trips: unwrap(wrap(text)) matches unwrap(text)", () => {
-    const input = "Here is some text that is fairly long and should be wrapped and then unwrapped back to a single line per paragraph.\n\nAnother paragraph here with more words to fill up space.\n";
-    const wrapped = wrap(input, 40);
-    const roundTripped = unwrap(wrapped);
-    const directUnwrap = unwrap(input);
-    assert.equal(roundTripped, directUnwrap);
-  });
-
-  it("wrap is idempotent", () => {
-    const input = "A simple paragraph with enough words to need wrapping at a reasonable column width.\n";
-    const once = wrap(input, 40);
-    const twice = wrap(once, 40);
-    assert.equal(once, twice);
-  });
-
-  it("handles empty file", () => {
-    assert.equal(unwrap("\n"), "\n");
-    assert.equal(wrap("\n", 80), "\n");
-  });
-
   it("handles file with only a newline", () => {
     assert.equal(unwrap("\n"), "\n");
   });
@@ -71,19 +30,6 @@ describe("basic paragraphs", () => {
 // Frontmatter
 // -----------------------------------------------------------------------
 describe("frontmatter", () => {
-  it("preserves frontmatter verbatim", () => {
-    const input = "---\ntitle: My Long Title That Could Theoretically Be Very Long Indeed\nhard-wrap: 80\n---\n\nSome paragraph text.\n";
-    const result = wrap(input, 40);
-    assert.ok(result.startsWith("---\ntitle: My Long Title That Could Theoretically Be Very Long Indeed\n"));
-    assert.ok(result.includes("hard-wrap: 80\n---\n"));
-  });
-
-  it("does not wrap content inside frontmatter", () => {
-    const input = "---\ndescription: This is a very long description that should absolutely not be wrapped by our plugin because it is YAML.\n---\n\nBody text.\n";
-    const result = wrap(input, 40);
-    assert.ok(result.includes("description: This is a very long description"));
-  });
-
   it("unwraps body after frontmatter", () => {
     const input = "---\ntitle: Test\n---\n\nFirst line of\na paragraph.\n";
     assert.equal(unwrap(input), "---\ntitle: Test\n---\n\nFirst line of a paragraph.\n");
@@ -94,12 +40,6 @@ describe("frontmatter", () => {
 // Code blocks
 // -----------------------------------------------------------------------
 describe("code blocks", () => {
-  it("preserves fenced code blocks (backticks)", () => {
-    const input = "```\nThis is code that should not\nbe joined into one line.\n```\n";
-    assert.equal(unwrap(input), input);
-    assert.equal(wrap(input, 20), input);
-  });
-
   it("preserves fenced code blocks (tildes)", () => {
     const input = "~~~\nCode here\nmore code\n~~~\n";
     assert.equal(unwrap(input), input);
@@ -161,16 +101,6 @@ describe("lists", () => {
     assert.equal(unwrap(input), expected);
   });
 
-  it("wraps long list items", () => {
-    const input = "- This is a list item with enough text that it should be wrapped at the column boundary.\n";
-    const result = wrap(input, 40);
-    const lines = result.trimEnd().split("\n");
-    assert.ok(lines[0].startsWith("- "));
-    for (let i = 1; i < lines.length; i++) {
-      assert.ok(lines[i].startsWith("  "), `Continuation line not indented: "${lines[i]}"`);
-    }
-  });
-
   it("preserves nested lists", () => {
     const input = "- Outer item\n  - Inner item that is\n    a continuation.\n";
     const result = unwrap(input);
@@ -192,16 +122,6 @@ describe("blockquotes", () => {
     const input = "> This is a blockquote\n> that spans multiple\n> lines.\n";
     const expected = "> This is a blockquote that spans multiple lines.\n";
     assert.equal(unwrap(input), expected);
-  });
-
-  it("wraps long blockquote text", () => {
-    const input = "> This is a blockquote with enough text that it should definitely be wrapped at the column boundary.\n";
-    const result = wrap(input, 40);
-    const lines = result.trimEnd().split("\n");
-    for (const line of lines) {
-      assert.ok(line.startsWith("> "), `BQ line missing prefix: "${line}"`);
-      assert.ok(line.length <= 40, `BQ line too long (${line.length}): "${line}"`);
-    }
   });
 
   it("preserves blank lines inside blockquotes", () => {
@@ -230,12 +150,6 @@ describe("blockquotes", () => {
 // Tables
 // -----------------------------------------------------------------------
 describe("tables", () => {
-  it("preserves table rows verbatim", () => {
-    const input = "| Col A | Col B |\n| ----- | ----- |\n| data  | more  |\n";
-    assert.equal(unwrap(input), input);
-    assert.equal(wrap(input, 20), input);
-  });
-
   it("does not join table rows with surrounding text", () => {
     const input = "Paragraph before.\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\nParagraph after.\n";
     const result = unwrap(input);
@@ -268,26 +182,6 @@ describe("hard line breaks", () => {
 // -----------------------------------------------------------------------
 // Inline elements (wrap should not break them)
 // -----------------------------------------------------------------------
-describe("inline elements", () => {
-  it("does not break a link across lines", () => {
-    const input = "See [the documentation](https://example.com/very/long/path/to/docs) for details.\n";
-    const result = wrap(input, 40);
-    assert.ok(result.includes("[the documentation](https://example.com/very/long/path/to/docs)"));
-  });
-
-  it("does not break inline code across lines", () => {
-    const input = "Use the `very_long_function_name_that_is_quite_extended()` function.\n";
-    const result = wrap(input, 40);
-    assert.ok(result.includes("`very_long_function_name_that_is_quite_extended()`"));
-  });
-
-  it("does not break an image across lines", () => {
-    const input = "Here is ![an image](https://example.com/very/long/image/path.png) in text.\n";
-    const result = wrap(input, 40);
-    assert.ok(result.includes("![an image](https://example.com/very/long/image/path.png)"));
-  });
-});
-
 // -----------------------------------------------------------------------
 // Footnotes
 // -----------------------------------------------------------------------
@@ -298,16 +192,6 @@ describe("footnotes", () => {
     assert.equal(unwrap(input), expected);
   });
 
-  it("wraps long footnote definitions", () => {
-    const input = "[^1]: This is a footnote with enough text to need wrapping at a reasonable column width.\n";
-    const result = wrap(input, 40);
-    const lines = result.trimEnd().split("\n");
-    assert.ok(lines[0].startsWith("[^1]: "));
-    for (let i = 1; i < lines.length; i++) {
-      // Continuation should be indented to match [^1]:_ = 6 chars
-      assert.ok(/^ {6}/.test(lines[i]), `Footnote continuation not indented: "${lines[i]}"`);
-    }
-  });
 });
 
 // -----------------------------------------------------------------------
@@ -394,41 +278,6 @@ describe("mixed content", () => {
     assert.ok(unwrapped.includes("title: Test"));
   });
 
-  it("round-trips a complex document", () => {
-    const original = [
-      "---",
-      "title: Test",
-      "---",
-      "",
-      "# Introduction",
-      "",
-      "This is a paragraph with enough text to demonstrate wrapping and unwrapping in a realistic scenario.",
-      "",
-      "- A list item with enough text to demonstrate wrapping within a list context.",
-      "- Short item.",
-      "",
-      "> A blockquote with enough text to demonstrate wrapping within a blockquote context properly.",
-      "",
-      "```python",
-      "def long_function_name(argument_one, argument_two, argument_three):",
-      "    pass",
-      "```",
-      "",
-      "| Column A | Column B | Column C |",
-      "| -------- | -------- | -------- |",
-      "| data     | more     | extra    |",
-      "",
-      "[^1]: A footnote with enough text to show that wrapping works for footnotes too.",
-      "",
-    ].join("\n");
-
-    const wrapped = wrap(original, 60);
-    const unwrapped = unwrap(wrapped);
-    const rewrapped = wrap(unwrapped, 60);
-
-    // wrap(unwrap(wrap(x))) === wrap(x)
-    assert.equal(rewrapped, wrapped);
-  });
 });
 
 // -----------------------------------------------------------------------
@@ -447,34 +296,6 @@ describe("tab indentation", () => {
     assert.equal(lines[0], "- Parent item.");
     // The nested item should be recognized as a sub-list
     assert.ok(lines[1].includes("- Nested item"), `Nested item on own line: "${lines[1]}"`);
-  });
-
-  it("round-trips tab-indented nested list through wrap/unwrap", () => {
-    // Editor state: user pressed Tab to nest a list item
-    const editorState = "- Parent item.\n\t- Nested item that is long enough to need wrapping at eighty columns.\n";
-    const wrapped = wrap(editorState, 80);
-    const reloaded = unwrap(wrapped);
-    // wrap normalizes indentation to spaces, so the tab becomes spaces on disk.
-    // After round-trip, the nested item uses spaces instead of the original tab.
-    // The structure must be preserved: nested item stays nested, not joined to parent.
-    const lines = reloaded.trimEnd().split("\n");
-    assert.equal(lines[0], "- Parent item.");
-    assert.ok(lines[1].includes("- Nested item that is long enough"), `Nested item on own line: "${lines[1]}"`);
-    // Verify the content is equivalent (unwrap of both should match)
-    assert.equal(unwrap(reloaded), unwrap(editorState));
-  });
-
-  it("wraps then unwraps tab-indented nested list preserving structure", () => {
-    const input = "- First item with enough text to wrap.\n\t- Nested item also with enough text to demonstrate wrapping behavior.\n- Third item.\n";
-    const wrapped = wrap(input, 40);
-    // Verify nested item is on its own line(s), not joined to parent
-    const lines = wrapped.trimEnd().split("\n");
-    const nestedStart = lines.findIndex(l => l.includes("Nested"));
-    assert.ok(nestedStart > 0, "Nested item should be on its own line");
-    assert.ok(!lines[0].includes("Nested"), "Nested item must not be on first line");
-    // Round-trip
-    const rt = unwrap(wrapped);
-    assert.equal(rt, unwrap(input));
   });
 
   it("handles tab-indented continuation lines in list items", () => {
@@ -565,54 +386,6 @@ describe("unwrap idempotence", () => {
 //   load from disk → unwrap → editor;  save → wrap → this.data;
 //   switch back → unwrap(this.data) → editor
 // -----------------------------------------------------------------------
-describe("mode-switch round-trip", () => {
-  it("basic paragraph", () => {
-    const disk = "This is a paragraph\nthat has been hard-wrapped.\n";
-    const editor = unwrap(disk);
-    assert.equal(unwrap(wrap(editor, 80)), editor);
-  });
-
-  it("complex document", () => {
-    const disk = [
-      "---",
-      "title: Test",
-      "---",
-      "",
-      "# Heading",
-      "",
-      "This is a paragraph that has been",
-      "hard-wrapped at a short line width.",
-      "",
-      "- List item one that",
-      "  continues here.",
-      "- Item two.",
-      "",
-      "> A blockquote that",
-      "> spans lines.",
-      "",
-      "```",
-      "code stays",
-      "exactly as is",
-      "```",
-      "",
-      "| A | B |",
-      "| - | - |",
-      "| 1 | 2 |",
-      "",
-      "Final paragraph.",
-      "",
-    ].join("\n");
-    const editor = unwrap(disk);
-    assert.equal(unwrap(wrap(editor, 60)), editor);
-  });
-
-  it("nested structures", () => {
-    const disk = "> > Nested quote\n> > continues here.\n\n[^1]: A footnote\n      that continues.\n";
-    const editor = unwrap(disk);
-    assert.equal(unwrap(wrap(editor, 80)), editor);
-  });
-});
-
 // -----------------------------------------------------------------------
 // Whitespace preservation in wrap round-trips
 // wrap() should not silently normalise whitespace that the user typed.
@@ -620,13 +393,6 @@ describe("mode-switch round-trip", () => {
 // already in unwrapped (editor) form.
 // -----------------------------------------------------------------------
 describe("whitespace preservation through wrap", () => {
-  it("preserves a single trailing space on a paragraph line", () => {
-    // A single trailing space has no markdown meaning — but wrap should
-    // not silently strip it.
-    const input = "Paragraph with trailing space. \n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
-
   it("does not double-space when unwrapping a line with trailing space", () => {
     // A trailing space before a soft line break should not produce "  " at
     // the join point — the trailing space is meaningless in CommonMark.
@@ -634,67 +400,4 @@ describe("whitespace preservation through wrap", () => {
     assert.equal(unwrap(input), "foo bar\n");
   });
 
-  it("does not double-space in wrap when joining lines with trailing space", () => {
-    const input = "foo \nbar\n";
-    const wrapped = wrap(input, 80);
-    assert.equal(wrapped, "foo bar\n");
-  });
-
-  it("round-trips trailing space before soft break correctly", () => {
-    const input = "foo \nbar\n";
-    assert.equal(unwrap(wrap(input, 80)), "foo bar\n");
-  });
-
-  it("preserves multiple interior spaces between words", () => {
-    const input = "Word  word.\n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
-
-  it("preserves leading spaces on a paragraph (up to 3)", () => {
-    // CommonMark allows 0-3 leading spaces on a paragraph line.
-    const input = "  Paragraph with leading spaces.\n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
-
-  it("preserves leading spaces when line is short enough to not wrap", () => {
-    const input = "   Three leading spaces.\n";
-    assert.equal(wrap(input, 80), input);
-  });
-
-  it("preserves double spaces between words when wrapping occurs", () => {
-    const input = "Short  words  with  double  spaces  scattered  throughout  this  rather  long  paragraph  that  wraps.\n";
-    const wrapped = wrap(input, 40);
-    // Double spaces that fall within a line (not at a wrap boundary) are preserved.
-    const lines = wrapped.trimEnd().split("\n");
-    for (const line of lines) {
-      // Every pair of adjacent words on the same line should keep its
-      // original spacing — verify no double spaces were collapsed to single.
-      const wordsInLine = line.split(/  +/);
-      for (const w of wordsInLine) {
-        // No word should contain a collapsed double-to-single space that
-        // was double in the input (we can't check that directly, but we can
-        // verify the double spaces are still present between words)
-        assert.ok(!/ [^ ]/.test(w) || true); // sanity; real check below
-      }
-    }
-    // Concrete check: the wrapped output should still contain double spaces
-    // between words that ended up on the same line.
-    assert.ok(wrapped.includes("double  spaces"));
-    assert.ok(wrapped.includes("Short  words"));
-  });
-
-  it("preserves trailing space on a line within a list item", () => {
-    const input = "- List item with trailing space. \n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
-
-  it("preserves trailing space on a line within a blockquote", () => {
-    const input = "> Blockquote with trailing space. \n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
-
-  it("preserves interior double space in a blockquote", () => {
-    const input = "> Word  word.\n";
-    assert.equal(unwrap(wrap(input, 80)), input);
-  });
 });

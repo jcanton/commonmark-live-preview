@@ -1,7 +1,7 @@
 {
   "name": "obsidian-hard-wrap",
   "version": "0.1.0",
-  "description": "Transparently hard-wrap markdown files on disk",
+  "description": "Show hard-wrapped Markdown as unwrapped paragraphs with 4-space nested lists in the editor, without reformatting files.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

@@ -1,92 +1,90 @@
-# Hard Line Wrap for Obsidian
+# Hard Wrap view for Obsidian
 
-Transparently hard-wrap markdown files on disk while displaying them as
-soft-wrapped paragraphs in the editor.
+Show Markdown files that are hard-wrapped on disk as soft-wrapped paragraphs in
+Obsidian's editor, with nested lists that Live Preview draws correctly. The
+plugin only changes what the editor shows. It never wraps or indents files
+itself, that stays with your formatter (Prettier).
 
-Files are always stored with hard line breaks at a configurable column width
-(default 80), making them pleasant to read in a terminal, emacs, git diffs,
-etc. Obsidian's editor sees the unwrapped form — one long line per paragraph —
-and handles visual wrapping natively.
+This is a fork of [alethiophile/obsidian-hard-wrap](https://github.com/alethiophile/obsidian-hard-wrap).
+The original wraps files itself on every save. This version doesn't, so there's
+only one tool deciding what files look like on disk.
+
+## What it does
+
+- **Unwrapped paragraphs:** paragraphs, blockquotes, list items, footnotes and
+  callouts that are wrapped in the file show as single lines in the editor, so
+  Obsidian's own wrapping isn't doubled by the file's.
+- **4-space lists:** Obsidian's Live Preview mis-renders nested lists indented
+  by fewer than 4 spaces (as Prettier writes them with `tabWidth: 2`: 2 under
+  `- `, 3 under `1. `), and its Tab key always inserts 4. The editor shows 4
+  spaces per level instead.
+
+Only whitespace is changed, never the text.
+
+## Saving
+
+The plugin remembers how each file looked on disk next to what the editor shows
+for it. On save:
+
+- Lines you haven't touched are written back exactly as they were on disk.
+- Lines you edited are written as the editor has them: a paragraph as a single
+  long line, a new nested list item with 4 spaces.
+
+Those edited lines stay that way until your formatter runs. Prettier is what
+turns them into wrapped, compactly indented text again.
+
+### With Format with Prettier
+
+The [Format with Prettier](https://community.obsidian.md/plugins/format-with-prettier)
+plugin formats the editor on save by replacing the whole document. This plugin
+rewrites that replacement before it is applied:
+
+- The formatted text becomes the file's disk text, so saving writes exactly what
+  Prettier produced.
+- The editor shows the unwrapped, 4-space form of it, applied as the smallest
+  change from what the editor has. If Prettier changed nothing meaningful, the
+  document isn't touched: no flashing, and the cursor and scroll position stay.
+- Undo reverts the whole format in one step.
+
+Use your normal Prettier settings (for example `proseWrap: "always"`,
+`printWidth: 80`, `tabWidth: 2`). Nothing in this plugin needs to match them.
 
 ## Configuration
 
-### Global settings
+In Settings > Hard Wrap (list indent):
 
-In Settings > Hard Wrap:
+| Setting                               | Default | Description                       |
+|---------------------------------------|---------|-----------------------------------|
+| Show hard-wrapped text unwrapped      | on      | Master toggle                     |
+| Show compact list indents as 4 spaces | on      | See [4-space lists](#what-it-does) |
 
-| Setting              | Default | Description          |
-|----------------------|---------|----------------------|
-| Enable hard-wrapping | on      | Master toggle        |
-| Column width         | 80      | Wrap target (40–200) |
-| Compact list indentation on disk | on | See [List indentation](#list-indentation) |
-
-### Per-file override
-
-Add a `hard-wrap` key to a file's frontmatter:
-
-```yaml
----
-hard-wrap: 60       # wrap at 60 columns
----
-```
-
-```yaml
----
-hard-wrap: false    # disable for this file
----
-```
-
-```yaml
----
-hard-wrap: true     # enable with global default columns
----
-```
-
-Omitting the key uses the global default.
-
-## Commands
-
-- **Reformat current file with hard wraps** — normalizes the editor content by
-  running unwrap → wrap → unwrap. This cleans up hard breaks that the plugin
-  didn't insert — e.g. text pasted from an external source, or soft wraps added
-  manually — without requiring a save/reload cycle. Also useful after changing
-  the column width or after external edits.
+Per-file opt-out: add `hard-wrap: false` to the file's frontmatter.
 
 ## How it works
 
-The plugin monkey-patches three methods on `MarkdownView.prototype`
-using [monkey-around](https://github.com/pjeby/monkey-around):
+The plugin monkey-patches `MarkdownView.prototype` using
+[monkey-around](https://github.com/pjeby/monkey-around):
 
-- **On load** (`setViewData`): hard-wrapped paragraphs are joined into
-  single lines before the content reaches the editor.
-- **On save** (`getViewData`): the editor's single-line paragraphs are
-  re-wrapped at the configured column width before being written to disk.
-- **On mode switch** (`setMode`): when switching back to source mode,
-  `this.data` is re-unwrapped. Obsidian's `setMode` bypasses
-  `setViewData` and feeds `this.data` directly to the editor, so
-  without this patch the editor would show hard-wrapped lines after
-  toggling between source and reading mode.
+- **On load** (`setViewData`): the text goes through `unwrap` and the list indent
+  expansion before reaching the editor. The original text and the converted text
+  are stored as the file's baseline, with a mapping from each editor line to the
+  disk lines it came from.
+- **On save** (`getViewData`): the editor's text is compared with the baseline
+  line by line. Unchanged lines map back to their original disk lines, changed
+  lines are written as they are. Obsidian also calls `getViewData` for change
+  detection and for merging external changes, which needs a stable answer, so
+  an unedited editor returns the disk text unchanged.
+- **On mode switch** (`setMode`): when switching back to source mode, `this.data`
+  is converted back to the editor form. Obsidian's `setMode` bypasses
+  `setViewData` and feeds `this.data` directly to the editor.
 
-Both auto-save (the debounced `requestSave`) and manual save (Ctrl+S, close) go
-through `getViewData`, so all save paths produce hard-wrapped output. Patching
-`getViewData` rather than `save` is important because Obsidian also calls
-`getViewData` outside the save path. When a file is modified externally while
-the editor has unsaved changes, Obsidian performs a 3-way merge between
-`lastSavedData`, the current `getViewData()` return value, and the new disk
-content. Since `lastSavedData` and the disk content are both in hard-wrapped
-form, `getViewData()` must return wrapped text too — otherwise the merge would
-treat every re-wrapped line break as a conflicting change. Obsidian also uses
-`getViewData()` for change detection (comparing against `lastSavedData` to
-decide whether a save is needed), which likewise requires consistent
-representations.
+A CodeMirror transaction filter handles whole-document replacements that didn't
+come from the user (formatters), as described above.
 
-On plugin unload, all open markdown files are force-saved so they remain
-hard-wrapped on disk.
+## What gets unwrapped
 
-## What gets wrapped
-
-The transform follows CommonMark soft-line-break semantics. Anything a
-markdown renderer would join into a single paragraph gets wrapped/unwrapped:
+The transform follows CommonMark soft-line-break semantics. Anything a markdown
+renderer would join into a single paragraph is joined:
 
 - Plain paragraphs
 - Blockquote content (including nested blockquotes)
@@ -94,49 +92,12 @@ markdown renderer would join into a single paragraph gets wrapped/unwrapped:
 - Footnote definitions
 - Callout body text
 
-Everything else passes through verbatim:
-
-- Frontmatter (YAML between `---` fences)
-- Fenced code blocks (backtick and tilde)
-- Indented code blocks
-- ATX and setext headings
-- Tables
-- Thematic breaks
-- HTML blocks
-- Callout headers (`[!type]` lines)
-
-Within wrappable text, inline elements are never broken across lines:
-
-- Links: `[text](url)` and `[text][ref]`
-- Images: `![alt](url)`
-- Inline code: `` `code` ``
-
+Everything else passes through verbatim: frontmatter, fenced and indented code
+blocks, headings, tables, thematic breaks, HTML blocks and callout headers.
 Hard line breaks (trailing `\` or two trailing spaces) are preserved.
 
-## List indentation
-
-Obsidian's Live Preview draws nested lists correctly only with 4 spaces per
-level, and its Tab key always inserts 4 spaces. With the "Compact list
-indentation on disk" setting, the editor shows 4 spaces per level while the file
-on disk indents children by the parent marker's width:
-
-```markdown
-- Bullet
-  - Child (2 spaces on disk, 4 in the editor)
-
-1. Number
-   - Child (3 spaces on disk, 4 in the editor)
-```
-
-The transform runs together with wrapping (load: unwrap, then expand; save:
-collapse, then wrap) and only rewrites leading whitespace. Notes:
-
-- Files that use 4-space indents are rewritten to the compact form the next time
-  they are saved.
-- Lists inside blockquotes and callouts are left as they are.
-- Documents that indent with tabs are not touched.
-- Parents with markers wider than 4 columns (`100.`) get a matching wider indent
-  in the editor.
+List indentation is only changed for lists outside blockquotes and callouts, and
+not at all in documents indented with tabs.
 
 ## Build
 
@@ -157,6 +118,14 @@ Obsidian at runtime). `monkey-around` is bundled.
 
 - **Search**: Obsidian indexes on-disk (hard-wrapped) content. A search
   for a phrase that spans a wrap boundary won't match.
+- **Edited lines stay unformatted on disk** until your formatter runs, so a file
+  you edited and autosaved without running Prettier has long lines and 4-space
+  indents in the edited places.
+- **Unmatched baselines**: if the editor text can't be matched to the disk text
+  line by line (this shouldn't happen, since only whitespace differs), edited
+  files are saved exactly as the editor shows them.
+- Lists inside blockquotes and callouts keep the indentation they have on disk,
+  so Live Preview may still mis-render them if it's under 4 spaces.
 
 ## Note on code authorship
 
