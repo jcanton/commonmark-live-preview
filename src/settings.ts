@@ -4,11 +4,13 @@ import type HardWrapPlugin from "./main";
 export interface HardWrapSettings {
   enabled: boolean;
   columns: number;
+  listIndent: boolean;
 }
 
 export const DEFAULT_SETTINGS: HardWrapSettings = {
   enabled: true,
   columns: 80,
+  listIndent: true,
 };
 
 export class HardWrapSettingTab extends PluginSettingTab {
@@ -47,6 +49,20 @@ export class HardWrapSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             }
           })
+      );
+
+    new Setting(containerEl)
+      .setName("Compact list indentation on disk")
+      .setDesc(
+        "Store nested lists indented by the parent marker's width (2 spaces under \"- \", 3 under \"1. \"), " +
+          "while the editor uses 4 spaces per level. Obsidian's Live Preview mis-renders lists indented by fewer than 4 spaces. " +
+          "Rewrites existing 4-space lists on the next save. Documents indented with tabs are left alone."
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.listIndent).onChange(async (value) => {
+          this.plugin.settings.listIndent = value;
+          await this.plugin.saveSettings();
+        })
       );
 
     containerEl.createEl("p", {

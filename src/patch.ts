@@ -1,16 +1,17 @@
 import { MarkdownView } from "obsidian";
 import { around } from "monkey-around";
-import { unwrap, wrap } from "./wrap";
+import { toDisk, toEditor } from "./transform";
 import type HardWrapPlugin from "./main";
 
 /**
  * Monkey-patch MarkdownView.prototype to intercept file load, save,
  * and mode switching.
  *
- * - setViewData: unwrap hard-wrapped text before it reaches the editor.
- * - getViewData: wrap editor text before it goes to disk.
- * - setMode: after switching back to the editor, unwrap this.data so the
- *   editor doesn't show hard-wrapped lines.  Obsidian's setMode() calls
+ * - setViewData: unwrap hard-wrapped text (and expand list indents) before it
+ *   reaches the editor.
+ * - getViewData: collapse list indents and wrap editor text before it goes to disk.
+ * - setMode: after switching back to the editor, convert this.data back to the
+ *   editor form so the editor doesn't show hard-wrapped lines.  Obsidian's setMode() calls
  *   editMode.set(this.data) directly (bypassing setViewData), and this.data
  *   contains wrapped text left behind by the save() that runs when leaving
  *   source mode.
@@ -23,7 +24,7 @@ export function patchMarkdownView(plugin: HardWrapPlugin): () => void {
       return function (this: MarkdownView, data: string, clear: boolean) {
         const config = plugin.getConfigForFile(this.file);
         if (config) {
-          data = unwrap(data);
+          data = toEditor(data, config);
         }
         return oldMethod.call(this, data, clear);
       };
@@ -33,7 +34,7 @@ export function patchMarkdownView(plugin: HardWrapPlugin): () => void {
         const data: string = oldMethod.call(this);
         const config = plugin.getConfigForFile(this.file);
         if (config) {
-          return wrap(data, config.columns);
+          return toDisk(data, config);
         }
         return data;
       };
@@ -54,7 +55,7 @@ export function patchMarkdownView(plugin: HardWrapPlugin): () => void {
 
           // After the mode switch, if we're now in source (editor) mode,
           // this.data may still hold the wrapped text that save() stored.
-          // Unwrap it and push the clean version into the editor.
+          // Convert it to the editor form and push that into the editor.
           if (
             result &&
             this.currentMode &&
@@ -62,7 +63,7 @@ export function patchMarkdownView(plugin: HardWrapPlugin): () => void {
           ) {
             const config = plugin.getConfigForFile(this.file);
             if (config && this.data !== null) {
-              const clean = unwrap(this.data);
+              const clean = toEditor(this.data, config);
               if (clean !== this.data) {
                 this.data = clean;
                 this.currentMode.set(clean, false);

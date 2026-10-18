@@ -1,7 +1,11 @@
 import { MarkdownView, Notice, Plugin, TFile } from "obsidian";
 import { HardWrapSettingTab, DEFAULT_SETTINGS } from "./settings";
 import type { HardWrapSettings } from "./settings";
+import { normalizeReplacedDocument } from "./normalize";
 import { patchMarkdownView } from "./patch";
+import { toEditor } from "./transform";
+import type { TransformConfig } from "./transform";
+import { collapseIndents } from "./indent";
 import { unwrap, wrap } from "./wrap";
 
 export default class HardWrapPlugin extends Plugin {
@@ -14,6 +18,7 @@ export default class HardWrapPlugin extends Plugin {
 
     // Apply monkey-patches
     this.unpatch = patchMarkdownView(this);
+    this.registerEditorExtension(normalizeReplacedDocument(this));
 
     // Command: normalize the editor content by running unwrap → wrap → unwrap.
     // This cleans up hard breaks that the plugin didn't insert — e.g. text
@@ -30,11 +35,12 @@ export default class HardWrapPlugin extends Plugin {
           return;
         }
         const text = editor.getValue();
-        // Unwrap first (in case it's already partially wrapped), then wrap cleanly
-        const unwrapped = unwrap(text.endsWith("\n") ? text : text + "\n");
+        const input = text.endsWith("\n") ? text : text + "\n";
+        // Collapse indents and unwrap first (in case it's already partially
+        // wrapped), then wrap cleanly. In the editor we show the converted form.
+        const unwrapped = unwrap(config.listIndent ? collapseIndents(input) : input);
         const rewrapped = wrap(unwrapped, config.columns);
-        // In the editor we store the unwrapped form
-        const editorText = unwrap(rewrapped);
+        const editorText = toEditor(rewrapped, config);
         // Remove trailing newline that unwrap adds (editor may not want it)
         editor.setValue(editorText.endsWith("\n") ? editorText.slice(0, -1) : editorText);
         new Notice(`Hard Wrap: reformatted at ${config.columns} columns.`);
@@ -73,7 +79,7 @@ export default class HardWrapPlugin extends Plugin {
    * 1. Frontmatter `hard-wrap` key (per-file override)
    * 2. Global plugin settings
    */
-  getConfigForFile(file: TFile | null): { columns: number } | null {
+  getConfigForFile(file: TFile | null): TransformConfig | null {
     if (!this.settings.enabled) return null;
     if (!file) return null;
 
@@ -85,14 +91,14 @@ export default class HardWrapPlugin extends Plugin {
       if (val === false || val === "false") return null; // Disabled for this file
       if (val === true || val === "true") {
         // Explicitly enabled, use global default
-        return { columns: this.settings.columns };
+        return { columns: this.settings.columns, listIndent: this.settings.listIndent };
       }
       const cols = Number(val);
-      if (cols > 0) return { columns: cols }; // Per-file column width
+      if (cols > 0) return { columns: cols, listIndent: this.settings.listIndent }; // Per-file column width
       // If the value is truthy but not a valid number, use global default
     }
 
-    return { columns: this.settings.columns };
+    return { columns: this.settings.columns, listIndent: this.settings.listIndent };
   }
 
   async loadSettings(): Promise<void> {

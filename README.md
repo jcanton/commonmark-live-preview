@@ -18,6 +18,7 @@ In Settings > Hard Wrap:
 |----------------------|---------|----------------------|
 | Enable hard-wrapping | on      | Master toggle        |
 | Column width         | 80      | Wrap target (40–200) |
+| Compact list indentation on disk | on | See [List indentation](#list-indentation) |
 
 ### Per-file override
 
@@ -111,6 +112,31 @@ Within wrappable text, inline elements are never broken across lines:
 - Inline code: `` `code` ``
 
 Hard line breaks (trailing `\` or two trailing spaces) are preserved.
+
+## List indentation
+
+Obsidian's Live Preview draws nested lists correctly only with 4 spaces per
+level, and its Tab key always inserts 4 spaces. With the "Compact list
+indentation on disk" setting, the editor shows 4 spaces per level while the file
+on disk indents children by the parent marker's width:
+
+```markdown
+- Bullet
+  - Child (2 spaces on disk, 4 in the editor)
+
+1. Number
+   - Child (3 spaces on disk, 4 in the editor)
+```
+
+The transform runs together with wrapping (load: unwrap, then expand; save:
+collapse, then wrap) and only rewrites leading whitespace. Notes:
+
+- Files that use 4-space indents are rewritten to the compact form the next time
+  they are saved.
+- Lists inside blockquotes and callouts are left as they are.
+- Documents that indent with tabs are not touched.
+- Parents with markers wider than 4 columns (`100.`) get a matching wider indent
+  in the editor.
 
 ## Build
 

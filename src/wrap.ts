@@ -20,17 +20,17 @@ function normalizeEndings(text: string): string {
 }
 
 /** Check if a line is a blank line (empty or only whitespace). */
-function isBlank(line: string): boolean {
+export function isBlank(line: string): boolean {
   return /^\s*$/.test(line);
 }
 
 /** ATX heading: 1-6 '#' followed by space (or end of line for empty heading). */
-function isATXHeading(line: string): boolean {
+export function isATXHeading(line: string): boolean {
   return /^#{1,6}(\s|$)/.test(line);
 }
 
 /** Thematic break: 3+ of the same char (-, *, _) with optional spaces. */
-function isThematicBreak(line: string): boolean {
+export function isThematicBreak(line: string): boolean {
   return /^[ ]{0,3}([-*_])[ ]*(\1[ ]*){2,}$/.test(line);
 }
 
@@ -41,7 +41,7 @@ function isSetextUnderline(line: string): boolean {
 
 /** Code fence opening/closing: 3+ backticks or tildes. */
 const CODE_FENCE_RE = /^[ ]{0,3}(`{3,}|~{3,})/;
-function codeFenceMarker(line: string): { char: string; count: number } | null {
+export function codeFenceMarker(line: string): { char: string; count: number } | null {
   const m = CODE_FENCE_RE.exec(line);
   if (!m) return null;
   return { char: m[1][0], count: m[1].length };
