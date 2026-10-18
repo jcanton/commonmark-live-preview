@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandIndents } from "../src/indent.js";
-import { unwrap } from "../src/wrap.js";
+import { unwrap } from "../src/unwrap.js";
 
 // Disk form: children indented by the parent's marker width (2 for "- ", 3 for "1. ").
 // Editor form: children indented by 4 spaces per level, which Obsidian renders correctly.

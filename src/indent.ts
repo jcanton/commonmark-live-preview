@@ -1,11 +1,11 @@
-import { codeFenceMarker, isATXHeading, isBlank, isThematicBreak } from "./wrap";
+import { codeFenceMarker, isATXHeading, isBlank, isThematicBreak } from "./unwrap";
 
 /**
  * List indentation, for display only.
  *
- * A formatter such as Prettier indents a nested list item by its parent's
- * marker width (2 under "- ", 3 under "1. "). Obsidian's Live Preview only draws
- * nested lists correctly with 4 spaces per level, and its Tab key always inserts
+ * CommonMark nests a list item under its parent's content, so a nested item is
+ * indented by the parent's marker width (2 under "- ", 3 under "1. "). Obsidian's
+ * Live Preview only draws nested lists correctly with 4 spaces per level, and its Tab key always inserts
  * 4. So the editor shows 4 spaces per level (more if the parent marker is wider
  * than that). The file on disk is never written with this form by the plugin
  * unless the lines were edited, see baseline.ts.

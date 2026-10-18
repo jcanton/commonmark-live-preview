@@ -2,17 +2,17 @@ import { Annotation, EditorState, Transaction } from "@codemirror/state";
 import type { Extension, TransactionSpec } from "@codemirror/state";
 import { MarkdownView, editorInfoField } from "obsidian";
 import { buildBaseline } from "./baseline";
-import type HardWrapPlugin from "./main";
+import type CommonMarkLivePreviewPlugin from "./main";
 import { toEditor } from "./transform";
 
 const ownChange = Annotation.define<boolean>();
 
 /**
  * Keep the editor in the editor form when something else replaces the whole
- * document, such as a formatter (Format with Prettier calls `editor.setValue`
- * with text that is wrapped and compactly indented). Without this the editor
- * shows that text as is, with its soft wraps and 2-space lists, until the next
- * reload or mode switch.
+ * document, such as a format-on-save plugin calling `editor.setValue` with text
+ * that is wrapped and compactly indented. Without this the editor shows that
+ * text as is, with its soft wraps and 2-space lists, until the next reload or
+ * mode switch.
  *
  * The replacement is rewritten before it is applied: the formatted text is
  * converted to the editor form and applied as the smallest change from what the
@@ -25,7 +25,7 @@ const ownChange = Annotation.define<boolean>();
  * Typing and pasting are not touched, only whole-document replacements that
  * didn't come from the user.
  */
-export function normalizeReplacedDocument(plugin: HardWrapPlugin): Extension {
+export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): Extension {
   // Set while a formatter is expected to follow its `setValue` with `setCursor`.
   let ignoreCursorMoves = false;
 

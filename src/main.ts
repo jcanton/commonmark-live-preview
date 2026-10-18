@@ -1,13 +1,13 @@
 import { MarkdownView, Plugin, TFile } from "obsidian";
-import { HardWrapSettingTab, DEFAULT_SETTINGS } from "./settings";
-import type { HardWrapSettings } from "./settings";
+import { CommonMarkLivePreviewSettingTab, DEFAULT_SETTINGS } from "./settings";
+import type { CommonMarkLivePreviewSettings } from "./settings";
 import type { Baseline } from "./baseline";
 import { normalizeReplacedDocument } from "./normalize";
 import { patchMarkdownView } from "./patch";
 import type { TransformConfig } from "./transform";
 
-export default class HardWrapPlugin extends Plugin {
-  settings: HardWrapSettings = DEFAULT_SETTINGS;
+export default class CommonMarkLivePreviewPlugin extends Plugin {
+  settings: CommonMarkLivePreviewSettings = DEFAULT_SETTINGS;
 
   /** Per file path: how the file looked on disk next to what the editor shows for it. */
   readonly baselines = new Map<string, Baseline>();
@@ -16,7 +16,7 @@ export default class HardWrapPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
-    this.addSettingTab(new HardWrapSettingTab(this.app, this));
+    this.addSettingTab(new CommonMarkLivePreviewSettingTab(this.app, this));
 
     // Apply monkey-patches
     this.unpatch = patchMarkdownView(this);
@@ -61,7 +61,7 @@ export default class HardWrapPlugin extends Plugin {
    * Determine how a file is shown. Returns null if the plugin is disabled for it.
    *
    * Priority:
-   * 1. Frontmatter `hard-wrap: false` (per-file opt-out)
+   * 1. Frontmatter `commonmark-live-preview: false` (per-file opt-out)
    * 2. Global plugin settings
    */
   getConfigForFile(file: TFile | null): TransformConfig | null {
@@ -69,8 +69,8 @@ export default class HardWrapPlugin extends Plugin {
     if (!file) return null;
 
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    if (fm && "hard-wrap" in fm) {
-      const val = fm["hard-wrap"];
+    if (fm && "commonmark-live-preview" in fm) {
+      const val = fm["commonmark-live-preview"];
       if (val === false || val === "false") return null;
     }
 

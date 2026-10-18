@@ -1,25 +1,23 @@
-# Hard Wrap view for Obsidian
+# CommonMark Live Preview
 
-Show Markdown files that are hard-wrapped on disk as soft-wrapped paragraphs in
-Obsidian's editor, with nested lists that Live Preview draws correctly. The
-plugin only changes what the editor shows. It never wraps or indents files
-itself, that stays with your formatter (Prettier).
+Make Obsidian's Live Preview editor render Markdown the way
+[CommonMark](https://commonmark.org/) says it should, without touching your
+files. It only changes what the editor shows, so it works with whatever
+formatter or linter you use.
 
-This is a fork of [alethiophile/obsidian-hard-wrap](https://github.com/alethiophile/obsidian-hard-wrap).
-The original wraps files itself on every save. This version doesn't, so there's
-only one tool deciding what files look like on disk.
+## What it fixes
 
-## What it does
+- **Soft line breaks:** in CommonMark, a single line break inside a paragraph is
+  a soft break and renders as a space. Obsidian's editor shows the break as is, so
+  a paragraph that is wrapped in the file (at 80 columns, say) gets wrapped twice:
+  once by the file and once by the editor. Here, such paragraphs show as single
+  lines and the editor does the wrapping.
+- **Nested list indents:** in CommonMark, a nested list item is indented under
+  its parent's content: 2 spaces under `- `, 3 under `1. `. Live Preview only draws
+  nested lists correctly with 4 spaces per level, and its Tab key always inserts 4.
+  Here, the editor shows 4 spaces per level instead.
 
-- **Unwrapped paragraphs:** paragraphs, blockquotes, list items, footnotes and
-  callouts that are wrapped in the file show as single lines in the editor, so
-  Obsidian's own wrapping isn't doubled by the file's.
-- **4-space lists:** Obsidian's Live Preview mis-renders nested lists indented
-  by fewer than 4 spaces (as Prettier writes them with `tabWidth: 2`: 2 under
-  `- `, 3 under `1. `), and its Tab key always inserts 4. The editor shows 4
-  spaces per level instead.
-
-Only whitespace is changed, never the text.
+Only whitespace is changed, never the text. Reading view isn't affected.
 
 ## Saving
 
@@ -30,35 +28,33 @@ for it. On save:
 - Lines you edited are written as the editor has them: a paragraph as a single
   long line, a new nested list item with 4 spaces.
 
-Those edited lines stay that way until your formatter runs. Prettier is what
-turns them into wrapped, compactly indented text again.
+The plugin never wraps or reindents anything itself. Wrapping and indentation on
+disk are up to whatever formatter or linter you run. Until it runs, lines you
+edited stay as the editor has them.
 
-### With Format with Prettier
+### Formatters inside Obsidian
 
-The [Format with Prettier](https://community.obsidian.md/plugins/format-with-prettier)
-plugin formats the editor on save by replacing the whole document. This plugin
-rewrites that replacement before it is applied:
+Plugins that format the note on save usually replace the whole document, which
+would bring the soft wraps and 2-space lists back into the editor. This plugin
+rewrites such a replacement before it is applied:
 
 - The formatted text becomes the file's disk text, so saving writes exactly what
-  Prettier produced.
+  the formatter produced.
 - The editor shows the unwrapped, 4-space form of it, applied as the smallest
-  change from what the editor has. If Prettier changed nothing meaningful, the
-  document isn't touched: no flashing, and the cursor and scroll position stay.
+  change from what the editor has. If the formatter changed nothing meaningful,
+  the document isn't touched: no flashing, and the cursor and scroll position stay.
 - Undo reverts the whole format in one step.
-
-Use your normal Prettier settings (for example `proseWrap: "always"`,
-`printWidth: 80`, `tabWidth: 2`). Nothing in this plugin needs to match them.
 
 ## Configuration
 
-In Settings > Hard Wrap (list indent):
+In Settings > CommonMark Live Preview:
 
-| Setting                               | Default | Description                       |
-|---------------------------------------|---------|-----------------------------------|
-| Show hard-wrapped text unwrapped      | on      | Master toggle                     |
-| Show compact list indents as 4 spaces | on      | See [4-space lists](#what-it-does) |
+| Setting                                    | Default | Description                         |
+|--------------------------------------------|---------|-------------------------------------|
+| Render soft line breaks as spaces          | on      | Master toggle                       |
+| Render nested lists with 4-space indents   | on      | See [what it fixes](#what-it-fixes) |
 
-Per-file opt-out: add `hard-wrap: false` to the file's frontmatter.
+Per-file opt-out: add `commonmark-live-preview: false` to the file's frontmatter.
 
 ## How it works
 
@@ -79,12 +75,11 @@ The plugin monkey-patches `MarkdownView.prototype` using
   `setViewData` and feeds `this.data` directly to the editor.
 
 A CodeMirror transaction filter handles whole-document replacements that didn't
-come from the user (formatters), as described above.
+come from the user, as described above.
 
 ## What gets unwrapped
 
-The transform follows CommonMark soft-line-break semantics. Anything a markdown
-renderer would join into a single paragraph is joined:
+Anything a CommonMark renderer would join into a single paragraph is joined:
 
 - Plain paragraphs
 - Blockquote content (including nested blockquotes)
@@ -116,16 +111,25 @@ Obsidian at runtime). `monkey-around` is bundled.
 
 ## Known limitations
 
-- **Search**: Obsidian indexes on-disk (hard-wrapped) content. A search
-  for a phrase that spans a wrap boundary won't match.
-- **Edited lines stay unformatted on disk** until your formatter runs, so a file
-  you edited and autosaved without running Prettier has long lines and 4-space
-  indents in the edited places.
+- **Search**: Obsidian indexes on-disk content. A search for a phrase that spans
+  a wrapped line break in the file won't match.
+- **Edited lines stay as the editor has them** until your formatter runs, so a
+  file you edited and autosaved has long lines and 4-space indents in the edited
+  places.
 - **Unmatched baselines**: if the editor text can't be matched to the disk text
   line by line (this shouldn't happen, since only whitespace differs), edited
   files are saved exactly as the editor shows them.
 - Lists inside blockquotes and callouts keep the indentation they have on disk,
   so Live Preview may still mis-render them if it's under 4 spaces.
+
+## Credits
+
+Forked from [obsidian-hard-wrap](https://github.com/alethiophile/obsidian-hard-wrap)
+by [alethiophile](https://github.com/alethiophile), MIT licensed. The idea of
+showing a different text in the editor than is on disk, and the `unwrap` logic,
+come from that plugin. This version stopped wrapping files itself and instead
+keeps their on-disk text, and adds the list indentation rendering and the
+formatter handling.
 
 ## Note on code authorship
 

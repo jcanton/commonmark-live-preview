@@ -2,7 +2,7 @@ import { MarkdownView } from "obsidian";
 import { around } from "monkey-around";
 import { buildBaseline, mergeToDisk } from "./baseline";
 import { toEditor } from "./transform";
-import type HardWrapPlugin from "./main";
+import type CommonMarkLivePreviewPlugin from "./main";
 
 /**
  * Monkey-patch MarkdownView.prototype to intercept file load, save,
@@ -11,7 +11,7 @@ import type HardWrapPlugin from "./main";
  * - setViewData: show the file in the editor form (unwrapped paragraphs, 4-space
  *   lists) and remember how it looked on disk.
  * - getViewData: write the original disk text back for everything that wasn't
- *   edited. The plugin never wraps or indents, that is up to the user's formatter.
+ *   edited. The plugin never wraps or indents files itself.
  * - setMode: after switching back to the editor, convert this.data back to the
  *   editor form.  Obsidian's setMode() calls editMode.set(this.data) directly
  *   (bypassing setViewData), and this.data contains the disk text left behind by
@@ -19,7 +19,7 @@ import type HardWrapPlugin from "./main";
  *
  * Returns an uninstall function that removes the patches.
  */
-export function patchMarkdownView(plugin: HardWrapPlugin): () => void {
+export function patchMarkdownView(plugin: CommonMarkLivePreviewPlugin): () => void {
   const uninstallViewData = around(MarkdownView.prototype, {
     setViewData(oldMethod) {
       return function (this: MarkdownView, data: string, clear: boolean) {

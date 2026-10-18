@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-hard-wrap",
+  "name": "commonmark-live-preview",
   "version": "0.1.0",
-  "description": "Show hard-wrapped Markdown as unwrapped paragraphs with 4-space nested lists in the editor, without reformatting files.",
+  "description": "Make Live Preview render Markdown the way CommonMark does: soft line breaks as spaces and nested lists with any valid indent, without touching your files.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { unwrap } from "../src/wrap.js";
+import { unwrap } from "../src/unwrap.js";
 
 function u(text: string): string {
   return unwrap(text.endsWith("\n") ? text : text + "\n");

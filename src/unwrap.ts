@@ -8,7 +8,7 @@
  * Design principle: match CommonMark soft-line-break semantics. A single
  * newline inside a paragraph is a soft break that renders as a space in HTML.
  * We join those soft breaks when showing a file (unwrap). Putting them back is
- * not our job, that's up to the user's formatter.
+ * not our job, files are never reformatted.
  */
 
 // ---------------------------------------------------------------------------

@@ -1,9 +1,9 @@
 {
-  "id": "hard-wrap-indent",
-  "name": "Hard Wrap (list indent)",
+  "id": "commonmark-live-preview",
+  "name": "CommonMark Live Preview",
   "version": "0.1.0",
   "minAppVersion": "1.10.0",
-  "description": "Show hard-wrapped Markdown as unwrapped paragraphs with 4-space nested lists in the editor, without reformatting files.",
-  "author": "alethiophile",
+  "description": "Make Live Preview render Markdown the way CommonMark does: soft line breaks as spaces and nested lists with any valid indent, without touching your files.",
+  "author": "lruijsink",
   "isDesktopOnly": false
 }

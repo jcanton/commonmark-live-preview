@@ -2,7 +2,7 @@
  * Remembers how a file looked on disk next to what the editor shows for it, so
  * saving can write back the original text for everything that wasn't edited.
  * The plugin never reformats: wrapping and indentation on disk belong to
- * whatever formatter the user runs (Prettier).
+ * whatever formatter or linter the user runs.
  */
 export interface Baseline {
   /** The file's text as it is on disk. */

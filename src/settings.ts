@@ -1,20 +1,20 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
-import type HardWrapPlugin from "./main";
+import type CommonMarkLivePreviewPlugin from "./main";
 
-export interface HardWrapSettings {
+export interface CommonMarkLivePreviewSettings {
   enabled: boolean;
   listIndent: boolean;
 }
 
-export const DEFAULT_SETTINGS: HardWrapSettings = {
+export const DEFAULT_SETTINGS: CommonMarkLivePreviewSettings = {
   enabled: true,
   listIndent: true,
 };
 
-export class HardWrapSettingTab extends PluginSettingTab {
-  plugin: HardWrapPlugin;
+export class CommonMarkLivePreviewSettingTab extends PluginSettingTab {
+  plugin: CommonMarkLivePreviewPlugin;
 
-  constructor(app: App, plugin: HardWrapPlugin) {
+  constructor(app: App, plugin: CommonMarkLivePreviewPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
@@ -24,8 +24,11 @@ export class HardWrapSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName("Show hard-wrapped text unwrapped")
-      .setDesc("Show paragraphs wrapped in the file as single lines in the editor. The plugin never reformats files, wrapping on disk is up to your formatter (Prettier).")
+      .setName("Render soft line breaks as spaces")
+      .setDesc(
+        "CommonMark renders a single line break inside a paragraph as a space. Show paragraphs that are wrapped in the file as single lines " +
+          "in the editor. Files are never reformatted."
+      )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
           this.plugin.settings.enabled = value;
@@ -34,10 +37,11 @@ export class HardWrapSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Show compact list indents as 4 spaces")
+      .setName("Render nested lists with 4-space indents")
       .setDesc(
-        "Obsidian's Live Preview mis-renders nested lists indented by fewer than 4 spaces, so the editor shows 4 spaces per level " +
-          "for lists that are indented by the marker width (2 under \"- \", 3 under \"1. \") in the file. Documents indented with tabs are left alone."
+        "CommonMark nests a list item under its parent's content (2 spaces under \"- \", 3 under \"1. \"), but Live Preview only draws " +
+          "lists indented by 4 spaces correctly. The editor shows 4 spaces per level for such lists, lines you don't edit stay as they are in the file. " +
+          "Documents indented with tabs are left alone."
       )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.listIndent).onChange(async (value) => {
@@ -47,7 +51,7 @@ export class HardWrapSettingTab extends PluginSettingTab {
       );
 
     containerEl.createEl("p", {
-      text: 'Per-file opt-out: add "hard-wrap: false" to a file\'s frontmatter.',
+      text: 'Per-file opt-out: add "commonmark-live-preview: false" to a file\'s frontmatter.',
       cls: "setting-item-description",
     });
   }
