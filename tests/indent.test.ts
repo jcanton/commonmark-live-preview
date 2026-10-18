@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { collapseIndents, expandIndents } from "../src/indent.js";
-import { unwrap, wrap } from "../src/wrap.js";
+import { expandIndents } from "../src/indent.js";
+import { unwrap } from "../src/wrap.js";
 
 // Disk form: children indented by the parent's marker width (2 for "- ", 3 for "1. ").
 // Editor form: children indented by 4 spaces per level, which Obsidian renders correctly.
 
-describe("expandIndents (disk -> editor)", () => {
+describe("expandIndents", () => {
   it("expands nested bullets from 2 to 4 spaces per level", () => {
     const disk = "- a\n  - b\n    - c\n";
     const editor = "- a\n    - b\n        - c\n";
@@ -133,36 +133,7 @@ describe("expandIndents (disk -> editor)", () => {
   });
 });
 
-describe("collapseIndents (editor -> disk)", () => {
-  it("collapses nested bullets from 4 to 2 spaces per level", () => {
-    const editor = "- a\n    - b\n        - c\n";
-    assert.equal(collapseIndents(editor), "- a\n  - b\n    - c\n");
-  });
-
-  it("collapses children of numbered items to 3 spaces", () => {
-    const editor = "1. a\n    - b\n        - c\n";
-    assert.equal(collapseIndents(editor), "1. a\n   - b\n     - c\n");
-  });
-
-  it("round-trips canonical disk text", () => {
-    const disk =
-      "- a\n  - b\n    - c\n- d\n\n1. x\n   - y\n\n10. p\n    - q\n\n  \n" +
-      "- k\n\n  para\n\n  ```\n  code\n  ```\n";
-    assert.equal(collapseIndents(expandIndents(disk)), disk);
-  });
-
-  it("round-trips editor text", () => {
-    const editor = "- a\n    - b\n        - c\n1. x\n    - y\n";
-    assert.equal(expandIndents(collapseIndents(editor)), editor);
-  });
-
-  it("returns documents containing tab indentation unchanged", () => {
-    const text = "- a\n\t- b\n";
-    assert.equal(collapseIndents(text), text);
-  });
-});
-
-describe("combined with unwrap and wrap", () => {
+describe("combined with unwrap", () => {
   it("loads a hard-wrapped nested list into the 4-space editor form", () => {
     const disk =
       "- First item that is long\n  and continues here\n  - Child that\n    wraps too\n";
@@ -171,22 +142,5 @@ describe("combined with unwrap and wrap", () => {
       editor,
       "- First item that is long and continues here\n    - Child that wraps too\n",
     );
-  });
-
-  it("saves the 4-space editor form as a wrapped 2-space list", () => {
-    const editor =
-      "- First item that is long and continues here\n    - Child that wraps too\n";
-    const disk = wrap(collapseIndents(editor), 23);
-    assert.equal(
-      disk,
-      "- First item that is\n  long and continues\n  here\n  - Child that wraps\n    too\n",
-    );
-  });
-
-  it("round-trips a wrapped numbered list", () => {
-    const disk =
-      "1. First item that is long\n   and continues here\n   - Child item that is\n     also wrapped\n";
-    const editor = expandIndents(unwrap(disk));
-    assert.equal(wrap(collapseIndents(editor), 26), disk);
   });
 });

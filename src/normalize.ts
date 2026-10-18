@@ -1,6 +1,7 @@
 import { Annotation, EditorState, Transaction } from "@codemirror/state";
 import type { Extension, TransactionSpec } from "@codemirror/state";
-import { editorInfoField } from "obsidian";
+import { MarkdownView, editorInfoField } from "obsidian";
+import { buildBaseline } from "./baseline";
 import type HardWrapPlugin from "./main";
 import { toEditor } from "./transform";
 
@@ -15,9 +16,11 @@ const ownChange = Annotation.define<boolean>();
  *
  * The replacement is rewritten before it is applied: the formatted text is
  * converted to the editor form and applied as the smallest change from what the
- * editor has now. If the formatter changed nothing that matters, the document
- * isn't touched at all, so there is no re-render, the cursor and scroll
- * position stay put, and undo reverts the whole format in one step.
+ * editor has now. The formatted text itself is remembered as the file's disk
+ * text, so saving writes exactly what the formatter produced. If the formatter
+ * changed nothing that matters, the document isn't touched at all, so there is
+ * no re-render, the cursor and scroll position stay put, and undo reverts the
+ * whole format in one step.
  *
  * Typing and pasting are not touched, only whole-document replacements that
  * didn't come from the user.
@@ -44,16 +47,22 @@ export function normalizeReplacedDocument(plugin: HardWrapPlugin): Extension {
 
     const file = tr.startState.field(editorInfoField, false)?.file ?? null;
     const config = plugin.getConfigForFile(file);
-    if (!config) return tr;
+    if (!file || !config) return tr;
 
     const formatted = tr.newDoc.toString();
     let normalized = toEditor(formatted, config);
     if (!formatted.endsWith("\n") && normalized.endsWith("\n")) normalized = normalized.slice(0, -1);
     if (normalized === formatted) return tr;
 
+    // The formatter's text is what belongs on disk. The editor shows the normalized form of it.
+    plugin.baselines.set(file.path, buildBaseline(formatted, normalized));
+
     ignoreCursorMoves = true;
     setTimeout(() => {
       ignoreCursorMoves = false;
+      // If the editor text didn't change, nothing else would trigger a save
+      const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+      if (view?.file?.path === file.path) view.requestSave();
     }, 0);
 
     return [

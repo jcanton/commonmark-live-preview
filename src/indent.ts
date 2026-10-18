@@ -1,13 +1,14 @@
 import { codeFenceMarker, isATXHeading, isBlank, isThematicBreak } from "./wrap";
 
 /**
- * List indentation transform.
+ * List indentation, for display only.
  *
- * On disk, a nested list item is indented by its parent's marker width
- * (2 under "- ", 3 under "1. "). Obsidian's Live Preview only draws nested
- * lists correctly with 4 spaces per level, and its Tab key always inserts 4.
- * So the editor sees 4 spaces per level (more if the parent marker is wider
- * than that), and the disk gets the compact form.
+ * A formatter such as Prettier indents a nested list item by its parent's
+ * marker width (2 under "- ", 3 under "1. "). Obsidian's Live Preview only draws
+ * nested lists correctly with 4 spaces per level, and its Tab key always inserts
+ * 4. So the editor shows 4 spaces per level (more if the parent marker is wider
+ * than that). The file on disk is never written with this form by the plugin
+ * unless the lines were edited, see baseline.ts.
  *
  * Only leading whitespace is rewritten. Lists inside blockquotes and
  * documents indented with tabs are left alone.
@@ -30,15 +31,6 @@ interface Item {
 
 /** Disk form -> editor form. */
 export function expandIndents(text: string): string {
-  return reindent(text, true);
-}
-
-/** Editor form -> disk form. */
-export function collapseIndents(text: string): string {
-  return reindent(text, false);
-}
-
-function reindent(text: string, toEditor: boolean): string {
   const normalized = text.replace(/\r\n?/g, "\n");
   const lines = normalized.split("\n");
   const result: string[] = [];
@@ -117,7 +109,7 @@ function reindent(text: string, toEditor: boolean): string {
       const spaces = marker[2].length;
       const markerWidth = marker[1].length + (spaces === 0 || spaces > 4 ? 1 : spaces);
       const dstIndent = parent
-        ? parent.dstIndent + (toEditor ? Math.max(EDITOR_INDENT, parent.markerWidth) : parent.markerWidth)
+        ? parent.dstIndent + Math.max(EDITOR_INDENT, parent.markerWidth)
         : indent;
       result.push(" ".repeat(dstIndent) + body);
       stack.push({ srcContent: indent + markerWidth, dstIndent, markerWidth });

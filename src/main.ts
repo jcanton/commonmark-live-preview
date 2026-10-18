@@ -1,15 +1,17 @@
-import { MarkdownView, Notice, Plugin, TFile } from "obsidian";
+import { MarkdownView, Plugin, TFile } from "obsidian";
 import { HardWrapSettingTab, DEFAULT_SETTINGS } from "./settings";
 import type { HardWrapSettings } from "./settings";
+import type { Baseline } from "./baseline";
 import { normalizeReplacedDocument } from "./normalize";
 import { patchMarkdownView } from "./patch";
-import { toEditor } from "./transform";
 import type { TransformConfig } from "./transform";
-import { collapseIndents } from "./indent";
-import { unwrap, wrap } from "./wrap";
 
 export default class HardWrapPlugin extends Plugin {
   settings: HardWrapSettings = DEFAULT_SETTINGS;
+
+  /** Per file path: how the file looked on disk next to what the editor shows for it. */
+  readonly baselines = new Map<string, Baseline>();
+
   private unpatch: (() => void) | null = null;
 
   async onload(): Promise<void> {
@@ -20,38 +22,21 @@ export default class HardWrapPlugin extends Plugin {
     this.unpatch = patchMarkdownView(this);
     this.registerEditorExtension(normalizeReplacedDocument(this));
 
-    // Command: normalize the editor content by running unwrap → wrap → unwrap.
-    // This cleans up hard breaks that the plugin didn't insert — e.g. text
-    // pasted from an external source, or soft wraps added manually — without
-    // requiring a save/reload cycle.
-    this.addCommand({
-      id: "reformat-file",
-      name: "Reformat current file with hard wraps",
-      editorCallback: (editor, ctx) => {
-        const file = ctx.file;
-        const config = this.getConfigForFile(file);
-        if (!config) {
-          new Notice("Hard Wrap: disabled for this file.");
-          return;
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        const baseline = this.baselines.get(oldPath);
+        if (baseline) {
+          this.baselines.delete(oldPath);
+          this.baselines.set(file.path, baseline);
         }
-        const text = editor.getValue();
-        const input = text.endsWith("\n") ? text : text + "\n";
-        // Collapse indents and unwrap first (in case it's already partially
-        // wrapped), then wrap cleanly. In the editor we show the converted form.
-        const unwrapped = unwrap(config.listIndent ? collapseIndents(input) : input);
-        const rewrapped = wrap(unwrapped, config.columns);
-        const editorText = toEditor(rewrapped, config);
-        // Remove trailing newline that unwrap adds (editor may not want it)
-        editor.setValue(editorText.endsWith("\n") ? editorText.slice(0, -1) : editorText);
-        new Notice(`Hard Wrap: reformatted at ${config.columns} columns.`);
-      },
-    });
+      })
+    );
+    this.registerEvent(this.app.vault.on("delete", (file) => this.baselines.delete(file.path)));
   }
 
   async onunload(): Promise<void> {
-    // Force-save all open markdown files before removing the patch,
-    // so that the wrap() transform runs one last time and files are
-    // left in hard-wrapped form on disk.
+    // Force-save all open markdown files before removing the patch, so their
+    // on-disk text is written while the baselines are still known.
     const leaves = this.app.workspace.getLeavesOfType("markdown");
     for (const leaf of leaves) {
       const view = leaf.view;
@@ -69,36 +54,27 @@ export default class HardWrapPlugin extends Plugin {
       this.unpatch();
       this.unpatch = null;
     }
+    this.baselines.clear();
   }
 
   /**
-   * Determine the hard-wrap configuration for a given file.
-   * Returns { columns } if wrapping is enabled, or null if disabled.
+   * Determine how a file is shown. Returns null if the plugin is disabled for it.
    *
    * Priority:
-   * 1. Frontmatter `hard-wrap` key (per-file override)
+   * 1. Frontmatter `hard-wrap: false` (per-file opt-out)
    * 2. Global plugin settings
    */
   getConfigForFile(file: TFile | null): TransformConfig | null {
     if (!this.settings.enabled) return null;
     if (!file) return null;
 
-    const cache = this.app.metadataCache.getFileCache(file);
-    const fm = cache?.frontmatter;
-
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
     if (fm && "hard-wrap" in fm) {
       const val = fm["hard-wrap"];
-      if (val === false || val === "false") return null; // Disabled for this file
-      if (val === true || val === "true") {
-        // Explicitly enabled, use global default
-        return { columns: this.settings.columns, listIndent: this.settings.listIndent };
-      }
-      const cols = Number(val);
-      if (cols > 0) return { columns: cols, listIndent: this.settings.listIndent }; // Per-file column width
-      // If the value is truthy but not a valid number, use global default
+      if (val === false || val === "false") return null;
     }
 
-    return { columns: this.settings.columns, listIndent: this.settings.listIndent };
+    return { listIndent: this.settings.listIndent };
   }
 
   async loadSettings(): Promise<void> {
