@@ -50,8 +50,7 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
     if (!file || !config) return tr;
 
     const formatted = tr.newDoc.toString();
-    let normalized = toEditor(formatted, config);
-    if (!formatted.endsWith("\n") && normalized.endsWith("\n")) normalized = normalized.slice(0, -1);
+    const normalized = toEditor(formatted, config);
     if (normalized === formatted) return tr;
 
     // The formatter's text is what belongs on disk. The editor shows the normalized form of it.

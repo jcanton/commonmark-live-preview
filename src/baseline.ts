@@ -22,8 +22,8 @@ export function buildBaseline(disk: string, editor: string): Baseline {
 
 /**
  * Work out which disk lines each editor line came from. Showing the editor form
- * only changes whitespace (soft wraps and indentation), so lines are matched by
- * counting non-whitespace characters.
+ * only changes whitespace (soft wraps and indentation) and drops the ">" of joined
+ * blockquote lines, so lines are matched by counting all other characters.
  */
 function matchLines(disk: string, editor: string): string[][] | null {
   const diskLines = disk.split("\n");
@@ -35,8 +35,9 @@ function matchLines(disk: string, editor: string): string[][] | null {
     const wanted = solidLength(line);
     const group: string[] = [];
     if (wanted === 0) {
-      // Blank lines map one to one. A missing final newline on disk is the only exception.
-      group.push(next < diskLines.length ? diskLines[next++] : "");
+      // Blank lines map one to one
+      if (next === diskLines.length) return null;
+      group.push(diskLines[next++]);
     } else {
       let seen = 0;
       while (seen < wanted && next < diskLines.length) {
@@ -137,7 +138,7 @@ function commonLines(
 }
 
 function solidLength(line: string): number {
-  return line.replace(/\s/g, "").length;
+  return line.replace(/[\s>]/g, "").length;
 }
 
 function flatten(groups: string[][]): string[] {

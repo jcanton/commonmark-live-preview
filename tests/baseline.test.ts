@@ -25,8 +25,15 @@ describe("buildBaseline", () => {
   });
 
   it("copes with a missing trailing newline", () => {
-    const base = baselineFor("one\ntwo");
-    assert.equal(base.disk, "one\ntwo");
+    const base = baselineFor("one\ntwo\n\nthree");
+    assert.equal(base.disk, "one\ntwo\n\nthree");
+    assert.equal(base.editor, "one two\n\nthree");
+    assert.ok(base.groups);
+  });
+
+  it("matches wrapped blockquotes, whose markers are dropped when lines are joined", () => {
+    const base = baselineFor("> a\n> b\n>\n> > c\n> > d\n");
+    assert.deepEqual(base.groups, [["> a", "> b"], [">"], ["> > c", "> > d"], [""]]);
   });
 
   it("gives up cleanly when the lines can't be matched", () => {
@@ -46,6 +53,12 @@ describe("mergeToDisk", () => {
     const edited = base.editor.replace("Last paragraph.", "Last paragraph, edited.");
     const merged = mergeToDisk(base, edited);
     assert.equal(merged.disk, DISK.replace("Last paragraph.", "Last paragraph, edited."));
+  });
+
+  it("keeps untouched lines without a trailing newline and next to wrapped quotes", () => {
+    const disk = "> [!note] Title\n> a\n> b\n\none\ntwo\n\n- x\n  - y\n\nlast";
+    const base = baselineFor(disk);
+    assert.equal(mergeToDisk(base, base.editor.replace("last", "LAST")).disk, disk.replace("last", "LAST"));
   });
 
   it("writes an edited paragraph as a single line without wrapping it", () => {
