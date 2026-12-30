@@ -401,3 +401,34 @@ describe("whitespace preservation through wrap", () => {
   });
 
 });
+
+describe("math, comments and Templater code", () => {
+  const verbatim = [
+    ["a math block", "$$\nx = 1 % note\ny = 2\n$$\n"],
+    ["math opened after text", "so $$x = 1\n+ 2$$ holds\n"],
+    ["an Obsidian comment", "%%\nhidden\nmore\n%%\n"],
+    ["Templater code with blank lines", "<%*\nlet a = 1; // one\n\n  - b\nlet b = 2;\n_%>\n"],
+    ["math in a list item", "- item\n  $$\n  x\n  y\n  $$\n"],
+    ["math in a blockquote", "> $$\n> x\n> y\n> $$\n"],
+  ];
+  for (const [name, input] of verbatim) {
+    it(`leaves ${name} alone`, () => assert.equal(unwrap(input), input));
+  }
+
+  it("still joins the paragraphs around it", () => {
+    assert.equal(unwrap("a\nb\n$$\nx\n$$\nc\nd\n"), "a b\n$$\nx\n$$\nc d\n");
+  });
+
+  it("joins lines with inline math, code and complete tags", () => {
+    assert.equal(unwrap("a $$x$$ b\n`$$` c\n<% d %> e\nf\n"), "a $$x$$ b `$$` c <% d %> e f\n");
+  });
+
+  it("ignores an opening marker that is never closed", () => {
+    assert.equal(unwrap("costs $$ a\nb\n\nc\nd\n"), "costs $$ a b\n\nc d\n");
+  });
+
+  it("doesn't end a span inside a code fence", () => {
+    const input = "costs $$ a\n\n```sh\necho $$\nls\n```\n\nc\nd\n";
+    assert.equal(unwrap(input), input.replace("c\nd", "c d"));
+  });
+});

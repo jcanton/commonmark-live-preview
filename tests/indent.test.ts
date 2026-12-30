@@ -144,3 +144,17 @@ describe("combined with unwrap", () => {
     );
   });
 });
+
+describe("math, comments and Templater code", () => {
+  it("doesn't take code for list items", () => {
+    const input = "<%*\ntR += a\n  + b\n    - c;\n%>\n- x\n  - y\n";
+    assert.equal(expandIndents(input), input.replace("  - y", "    - y"));
+  });
+
+  it("moves math along with its list item", () => {
+    assert.equal(
+      expandIndents("- a\n  - b\n    $$\n    - x\n    $$\n"),
+      "- a\n    - b\n      $$\n      - x\n      $$\n"
+    );
+  });
+});

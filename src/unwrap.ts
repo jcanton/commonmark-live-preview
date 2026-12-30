@@ -166,6 +166,44 @@ function htmlBlockType(line: string): number {
   return 7;
 }
 
+/** Math, Obsidian comments and Templater code: joining their lines can change what they do. */
+const SPANS = [
+  ["$$", "$$"],
+  ["%%", "%%"],
+  ["<%", "%>"],
+];
+
+/** The marker that closes the span left open at the end of a line, or null. */
+function openSpan(line: string): string | null {
+  let rest = line.replace(/(`+)[^`]+\1/g, ""); // inline code
+  for (;;) {
+    let first: { start: number; open: string; close: string } | null = null;
+    for (const [open, close] of SPANS) {
+      const start = rest.indexOf(open);
+      if (start >= 0 && (!first || start < first.start)) first = { start, open, close };
+    }
+    if (!first) return null;
+    rest = rest.slice(first.start + first.open.length);
+    const end = rest.indexOf(first.close);
+    if (end < 0) return first.close;
+    rest = rest.slice(end + first.close.length);
+  }
+}
+
+/** Last line of the multi-line span that opens on lines[start], or -1 if there is none. */
+export function spanEnd(lines: string[], start: number, end: number): number {
+  let close = openSpan(lines[start]);
+  for (let i = start + 1; close && i < end; i++) {
+    // A marker inside a code block doesn't close anything
+    if (close !== "%>" && codeFenceMarker(lines[i])) return -1;
+    const at = lines[i].indexOf(close);
+    if (at < 0) continue;
+    close = openSpan(lines[i].slice(at + close.length));
+    if (!close) return i;
+  }
+  return -1;
+}
+
 /**
  * Does the line end with a hard line break?
  * - Trailing backslash: `\` at end of line
@@ -293,6 +331,17 @@ function unwrapLines(
       emitLine(effective);
       i++;
       continue;
+    }
+
+    // --- Math, comment or Templater code over several lines ---
+    // Inside a blockquote or list item the recursion finds it
+    if (!blockquotePrefix(effective) && !listMarker(effective) && !footnoteMarker(effective)) {
+      const last = spanEnd(lines, i, end);
+      if (last >= 0) {
+        inTable = false;
+        while (i <= last) emitLine(lines[i++]);
+        continue;
+      }
     }
 
     // --- ATX heading ---

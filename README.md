@@ -88,7 +88,8 @@ Anything a CommonMark renderer would join into a single paragraph is joined:
 - Callout body text
 
 Everything else passes through verbatim: frontmatter, fenced and indented code
-blocks, headings, tables, thematic breaks, HTML blocks and callout headers.
+blocks, headings, tables, thematic breaks, HTML blocks, callout headers, and
+`$$` math, `%%` comments and Templater's `<% %>` code that span several lines.
 Hard line breaks (trailing `\` or two trailing spaces) are preserved.
 
 List indentation is only changed for lists outside blockquotes and callouts, and
@@ -113,6 +114,8 @@ Obsidian at runtime). `monkey-around` is bundled.
 
 - **Search**: Obsidian indexes on-disk content. A search for a phrase that spans
   a wrapped line break in the file won't match.
+- **Links to headings**: Obsidian scrolls to the heading's line on disk, which is
+  further down than its line in the editor if there are wrapped lines above it.
 - **Edited lines stay as the editor has them** until your formatter runs, so a
   file you edited and autosaved has long lines and 4-space indents in the edited
   places.

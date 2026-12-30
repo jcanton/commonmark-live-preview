@@ -1,4 +1,4 @@
-import { codeFenceMarker, isATXHeading, isBlank, isThematicBreak } from "./unwrap";
+import { codeFenceMarker, isATXHeading, isBlank, isThematicBreak, spanEnd } from "./unwrap";
 
 /**
  * List indentation, for display only.
@@ -54,9 +54,17 @@ export function expandIndents(text: string): string {
   let prevBlank = true;
   let inIndentedCode = false;
   let fence: { char: string; count: number; delta: number } | null = null;
+  let span = { end: -1, delta: 0 };
 
   for (; i < lines.length; i++) {
     const line = lines[i];
+
+    // --- Inside math, a comment or Templater code: shift every line like the first ---
+    if (i <= span.end) {
+      result.push(shiftLine(line, span.delta));
+      prevBlank = false;
+      continue;
+    }
 
     // --- Inside a fenced code block: shift every line like the opening fence ---
     if (fence) {
@@ -87,6 +95,7 @@ export function expandIndents(text: string): string {
     const top = stack[stack.length - 1];
     if (!prevBlank && !marker && !blockStart && top && indent < top.srcContent) {
       result.push(line);
+      span = { end: spanEnd(lines, i, lines.length), delta: 0 };
       continue;
     }
 
@@ -112,6 +121,7 @@ export function expandIndents(text: string): string {
         ? parent.dstIndent + Math.max(EDITOR_INDENT, parent.markerWidth)
         : indent;
       result.push(" ".repeat(dstIndent) + body);
+      span = { end: spanEnd(lines, i, lines.length), delta: dstIndent - indent };
       stack.push({ srcContent: indent + markerWidth, dstIndent, markerWidth });
     } else {
       // Content belonging to the enclosing item keeps its offset from the item's content column.
@@ -119,6 +129,7 @@ export function expandIndents(text: string): string {
       result.push(" ".repeat(dstIndent) + body);
       const opening = codeFenceMarker(body);
       if (opening) fence = { ...opening, delta: dstIndent - indent };
+      else span = { end: spanEnd(lines, i, lines.length), delta: dstIndent - indent };
     }
     prevBlank = false;
   }
