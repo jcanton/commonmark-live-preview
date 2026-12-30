@@ -2,6 +2,7 @@ import { MarkdownView, Plugin, TFile } from "obsidian";
 import { CommonMarkLivePreviewSettingTab, DEFAULT_SETTINGS } from "./settings";
 import type { CommonMarkLivePreviewSettings } from "./settings";
 import type { Baseline } from "./baseline";
+import { formatOnManualSave } from "./format";
 import { normalizeReplacedDocument } from "./normalize";
 import { patchMarkdownView } from "./patch";
 import type { TransformConfig } from "./transform";
@@ -21,6 +22,7 @@ export default class CommonMarkLivePreviewPlugin extends Plugin {
     // Apply monkey-patches
     this.unpatch = patchMarkdownView(this);
     this.registerEditorExtension(normalizeReplacedDocument(this));
+    this.register(formatOnManualSave(this));
 
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {

@@ -1,6 +1,8 @@
 import { MarkdownView } from "obsidian";
 import { around } from "monkey-around";
 import { buildBaseline, mergeToDisk } from "./baseline";
+import { toEditorState } from "./jump";
+import type { JumpState } from "./jump";
 import { toEditor } from "./transform";
 import type CommonMarkLivePreviewPlugin from "./main";
 
@@ -16,6 +18,8 @@ import type CommonMarkLivePreviewPlugin from "./main";
  *   editor form.  Obsidian's setMode() calls editMode.set(this.data) directly
  *   (bypassing setViewData), and this.data contains the disk text left behind by
  *   the save() that runs when leaving source mode.
+ * - setHighlight, of the source mode: where links to headings and blocks, search
+ *   results and the outline end up, with positions on disk.
  *
  * Returns an uninstall function that removes the patches.
  */
@@ -86,8 +90,33 @@ export function patchMarkdownView(plugin: CommonMarkLivePreviewPlugin): () => vo
     }
   );
 
+  // The source mode's class isn't exported, so patch it once there is an instance
+  let uninstallHighlight: (() => void) | null = null;
+  const uninstallJumps = around(MarkdownView.prototype as Record<string, any>, {
+    setEphemeralState(oldMethod: (state: unknown) => void) {
+      return function (this: MarkdownView, state: unknown) {
+        const { editMode } = this as any;
+        if (!uninstallHighlight && editMode?.setHighlight) {
+          uninstallHighlight = around(Object.getPrototypeOf(editMode), {
+            setHighlight(oldHighlight: (state: JumpState) => void) {
+              return function (this: { view: MarkdownView }, jump: JumpState) {
+                const file = this.view?.file;
+                const baseline = file ? plugin.baselines.get(file.path) : undefined;
+                const shown = baseline && plugin.getConfigForFile(file);
+                return oldHighlight.call(this, shown ? toEditorState(baseline, jump) : jump);
+              };
+            },
+          });
+        }
+        return oldMethod.call(this, state);
+      };
+    },
+  });
+
   return () => {
     uninstallViewData();
     uninstallSetMode();
+    uninstallJumps();
+    uninstallHighlight?.();
   };
 }

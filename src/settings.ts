@@ -4,11 +4,14 @@ import type CommonMarkLivePreviewPlugin from "./main";
 export interface CommonMarkLivePreviewSettings {
   enabled: boolean;
   listIndent: boolean;
+  /** Command that formats stdin to stdout, empty for none. */
+  formatter: string;
 }
 
 export const DEFAULT_SETTINGS: CommonMarkLivePreviewSettings = {
   enabled: true,
   listIndent: true,
+  formatter: "prettier --stdin-filepath {file}",
 };
 
 export class CommonMarkLivePreviewSettingTab extends PluginSettingTab {
@@ -46,6 +49,19 @@ export class CommonMarkLivePreviewSettingTab extends PluginSettingTab {
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.listIndent).onChange(async (value) => {
           this.plugin.settings.listIndent = value;
+          await this.plugin.saveSettings();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("Formatter")
+      .setDesc(
+        "Runs when you save with Cmd/Ctrl+S or :w in vim mode, not when Obsidian saves by itself. It gets the note on stdin and its path " +
+          "as {file}, and starts in the vault's folder. Leave empty to only save. Desktop only."
+      )
+      .addText((text) =>
+        text.setValue(this.plugin.settings.formatter).onChange(async (value) => {
+          this.plugin.settings.formatter = value;
           await this.plugin.saveSettings();
         })
       );

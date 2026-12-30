@@ -32,6 +32,14 @@ The plugin never wraps or reindents anything itself. Wrapping and indentation on
 disk are up to whatever formatter or linter you run. Until it runs, lines you
 edited stay as the editor has them.
 
+### Format on save
+
+Saving with Cmd/Ctrl+S, or `:w` in vim mode, runs a formatter on the note, by
+default the `prettier` that is installed on your computer. It runs in the
+vault's folder, so it uses the vault's `.prettierrc` and `.prettierignore`. The
+file gets the formatter's output, the editor keeps showing unwrapped paragraphs.
+Obsidian's own saves while you type don't format. Desktop only.
+
 ### Formatters inside Obsidian
 
 Plugins that format the note on save usually replace the whole document, which
@@ -53,6 +61,7 @@ In Settings > CommonMark Live Preview:
 |--------------------------------------------|---------|-------------------------------------|
 | Render soft line breaks as spaces          | on      | Master toggle                       |
 | Render nested lists with 4-space indents   | on      | See [what it fixes](#what-it-fixes) |
+| Formatter                                  | `prettier --stdin-filepath {file}` | See [format on save](#format-on-save), empty for none |
 
 Per-file opt-out: add `commonmark-live-preview: false` to the file's frontmatter.
 
@@ -74,6 +83,10 @@ The plugin monkey-patches `MarkdownView.prototype` using
   is converted back to the editor form. Obsidian's `setMode` bypasses
   `setViewData` and feeds `this.data` directly to the editor.
 
+- **On jumps** (`setHighlight` of the source mode): links to headings and blocks,
+  search results and the outline give positions on disk, which are converted to
+  positions in the editor.
+
 A CodeMirror transaction filter handles whole-document replacements that didn't
 come from the user, as described above.
 
@@ -90,7 +103,9 @@ Anything a CommonMark renderer would join into a single paragraph is joined:
 Everything else passes through verbatim: frontmatter, fenced and indented code
 blocks, headings, tables, thematic breaks, HTML blocks, callout headers, and
 `$$` math, `%%` comments and Templater's `<% %>` code that span several lines.
-Hard line breaks (trailing `\` or two trailing spaces) are preserved.
+Hard line breaks (trailing `\` or two trailing spaces) are preserved. Lines that
+only have images or other embeds keep their own line too, which CommonMark
+doesn't do.
 
 List indentation is only changed for lists outside blockquotes and callouts, and
 not at all in documents indented with tabs.
@@ -114,8 +129,9 @@ Obsidian at runtime). `monkey-around` is bundled.
 
 - **Search**: Obsidian indexes on-disk content. A search for a phrase that spans
   a wrapped line break in the file won't match.
-- **Links to headings**: Obsidian scrolls to the heading's line on disk, which is
-  further down than its line in the editor if there are wrapped lines above it.
+- **Copy link to block**: Obsidian looks up the block by its line on disk, so with
+  wrapped lines above it, it may add the `^id` to another block. Use it from
+  Reading view, or type the `^id` yourself.
 - **Edited lines stay as the editor has them** until your formatter runs, so a
   file you edited and autosaved has long lines and 4-space indents in the edited
   places.

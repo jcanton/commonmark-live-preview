@@ -66,33 +66,34 @@ export function mergeToDisk(base: Baseline, editor: string): Baseline {
   const oldGroups = base.groups;
   if (!oldGroups) return { disk: editor, editor, groups: newLines.map((line) => [line]) };
 
-  const oldLines = base.editor.split("\n");
-  const groups: string[][] = new Array(newLines.length);
+  const matches = matchingLines(base.editor.split("\n"), newLines);
+  const groups = newLines.map((line, j) => {
+    const i = matches.get(j);
+    return i === undefined ? [line] : oldGroups[i];
+  });
 
+  return { disk: flatten(groups).join("\n"), editor, groups };
+}
+
+/** Which old line each unchanged new line was, as a map from new index to old index. */
+export function matchingLines(oldLines: string[], newLines: string[]): Map<number, number> {
   const shortest = Math.min(oldLines.length, newLines.length);
   let prefix = 0;
-  while (prefix < shortest && oldLines[prefix] === newLines[prefix]) {
-    groups[prefix] = oldGroups[prefix];
-    prefix++;
-  }
+  while (prefix < shortest && oldLines[prefix] === newLines[prefix]) prefix++;
   let suffix = 0;
   while (
     suffix < shortest - prefix &&
     oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
   ) {
-    groups[newLines.length - 1 - suffix] = oldGroups[oldLines.length - 1 - suffix];
     suffix++;
   }
 
   const oldEnd = oldLines.length - suffix;
   const newEnd = newLines.length - suffix;
   const matches = commonLines(oldLines, prefix, oldEnd, newLines, prefix, newEnd);
-  for (let j = prefix; j < newEnd; j++) {
-    const i = matches.get(j);
-    groups[j] = i === undefined ? [newLines[j]] : oldGroups[i];
-  }
-
-  return { disk: flatten(groups).join("\n"), editor, groups };
+  for (let i = 0; i < prefix; i++) matches.set(i, i);
+  for (let i = 0; i < suffix; i++) matches.set(newEnd + i, oldEnd + i);
+  return matches;
 }
 
 /** Longest common subsequence of two line ranges, as a map from new index to old index. */
@@ -137,7 +138,7 @@ function commonLines(
   return matches;
 }
 
-function solidLength(line: string): number {
+export function solidLength(line: string): number {
   return line.replace(/[\s>]/g, "").length;
 }
 

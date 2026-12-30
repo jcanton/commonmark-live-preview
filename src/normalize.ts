@@ -1,7 +1,10 @@
 import { Annotation, EditorState, Transaction } from "@codemirror/state";
 import type { Extension, TransactionSpec } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import { MarkdownView, editorInfoField } from "obsidian";
+import type { TFile } from "obsidian";
 import { buildBaseline } from "./baseline";
+import { lineChanges } from "./changes";
 import type CommonMarkLivePreviewPlugin from "./main";
 import { toEditor } from "./transform";
 
@@ -15,7 +18,7 @@ const ownChange = Annotation.define<boolean>();
  * mode switch.
  *
  * The replacement is rewritten before it is applied: the formatted text is
- * converted to the editor form and applied as the smallest change from what the
+ * converted to the editor form and applied to the lines that differ from what the
  * editor has now. The formatted text itself is remembered as the file's disk
  * text, so saving writes exactly what the formatter produced. If the formatter
  * changed nothing that matters, the document isn't touched at all, so there is
@@ -66,7 +69,7 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
 
     return [
       {
-        changes: smallestChange(oldDoc.toString(), normalized) ?? undefined,
+        changes: lineChanges(oldDoc.toString(), normalized),
         effects: tr.effects,
         annotations: ownChange.of(true),
       },
@@ -74,26 +77,21 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
   });
 }
 
-/** Replace only the part between the common start and end of two texts. */
-function smallestChange(before: string, after: string): { from: number; to: number; insert: string } | null {
-  if (before === after) return null;
-
-  let start = 0;
-  const shortest = Math.min(before.length, after.length);
-  while (start < shortest && before[start] === after[start]) start++;
-  if (start > 0 && isHighSurrogate(before.charCodeAt(start - 1))) start--;
-
-  let end = 0;
-  while (end < shortest - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-  if (end > 0 && isLowSurrogate(before.charCodeAt(before.length - end))) end--;
-
-  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) };
-}
-
-function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff;
-}
-
-function isLowSurrogate(code: number): boolean {
-  return code >= 0xdc00 && code <= 0xdfff;
+/**
+ * Show a formatter's output for a file. The text itself is remembered as the
+ * file's disk text, the editor gets the editor form of it.
+ */
+export function showFormatted(
+  plugin: CommonMarkLivePreviewPlugin,
+  editor: EditorView,
+  file: TFile,
+  formatted: string
+): void {
+  const config = plugin.getConfigForFile(file);
+  const text = config ? toEditor(formatted, config) : formatted;
+  if (config) plugin.baselines.set(file.path, buildBaseline(formatted, text));
+  editor.dispatch({
+    changes: lineChanges(editor.state.doc.toString(), text),
+    annotations: ownChange.of(true),
+  });
 }
