@@ -67,25 +67,26 @@ Per-file opt-out: add `commonmark-live-preview: false` to the file's frontmatter
 
 ## How it works
 
-The plugin monkey-patches `MarkdownView.prototype` using
-[monkey-around](https://github.com/pjeby/monkey-around):
+The plugin monkey-patches the source mode of Obsidian's `MarkdownView` (the editor
+behind source view and Live Preview) using
+[monkey-around](https://github.com/pjeby/monkey-around). Only the editor has the
+converted text. Saving, reading view and other panes go through these methods, so
+they have the text as it is on disk:
 
-- **On load** (`setViewData`): the text goes through `unwrap` and the list indent
-  expansion before reaching the editor. The original text and the converted text
-  are stored as the file's baseline, with a mapping from each editor line to the
-  disk lines it came from.
-- **On save** (`getViewData`): the editor's text is compared with the baseline
-  line by line. Unchanged lines map back to their original disk lines, changed
-  lines are written as they are. Obsidian also calls `getViewData` for change
-  detection and for merging external changes, which needs a stable answer, so
-  an unedited editor returns the disk text unchanged.
-- **On mode switch** (`setMode`): when switching back to source mode, `this.data`
-  is converted back to the editor form. Obsidian's `setMode` bypasses
-  `setViewData` and feeds `this.data` directly to the editor.
+- **Putting text in the editor** (`set`): the text goes through `unwrap` and the
+  list indent expansion. The original text and the converted text are stored as
+  the view's baseline, with a mapping from each editor line to the disk lines it
+  came from.
+- **Getting text from the editor** (`get`): the editor's text is compared with the
+  baseline line by line. Unchanged lines map back to their original disk lines,
+  changed lines are written as they are. An unedited editor returns the disk text
+  unchanged.
+- **On jumps** (`setHighlight`): links to headings and blocks, search results and
+  the outline give positions on disk, which are converted to positions in the
+  editor.
 
-- **On jumps** (`setHighlight` of the source mode): links to headings and blocks,
-  search results and the outline give positions on disk, which are converted to
-  positions in the editor.
+Turning the plugin or one of its settings on or off puts the text of the open notes
+in the editor again, which clears their undo history.
 
 A CodeMirror transaction filter handles whole-document replacements that didn't
 come from the user, as described above.

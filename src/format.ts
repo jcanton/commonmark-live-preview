@@ -1,4 +1,3 @@
-import { EditorView } from "@codemirror/view";
 import { FileSystemAdapter, MarkdownView, Notice, Platform } from "obsidian";
 import { around } from "monkey-around";
 import type CommonMarkLivePreviewPlugin from "./main";
@@ -59,7 +58,7 @@ async function formatAndSave(plugin: CommonMarkLivePreviewPlugin, view: Markdown
   if (view.file !== file || view.getViewData() !== disk) return;
   if (!formatted || formatted === disk) return;
 
-  showFormatted(plugin, (view.editor as any).cm as EditorView, file, formatted);
+  showFormatted(plugin, view, formatted);
   await view.save();
 }
 

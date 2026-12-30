@@ -2,7 +2,6 @@ import { Annotation, EditorState, Transaction } from "@codemirror/state";
 import type { Extension, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { MarkdownView, editorInfoField } from "obsidian";
-import type { TFile } from "obsidian";
 import { buildBaseline } from "./baseline";
 import { lineChanges } from "./changes";
 import type CommonMarkLivePreviewPlugin from "./main";
@@ -39,7 +38,7 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
     // which doesn't match the normalized text.
     if (ignoreCursorMoves && !tr.docChanged && tr.selection) return [];
 
-    if (!tr.docChanged) return tr;
+    if (!tr.docChanged || plugin.isSettingText) return tr;
 
     const oldDoc = tr.startState.doc;
     let replacesAll = false;
@@ -48,23 +47,21 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
     });
     if (!replacesAll) return tr;
 
-    const file = tr.startState.field(editorInfoField, false)?.file ?? null;
-    const config = plugin.getConfigForFile(file);
-    if (!file || !config) return tr;
+    const view = tr.startState.field(editorInfoField, false);
+    if (!(view instanceof MarkdownView) || !plugin.baselines.has(view)) return tr;
 
     const formatted = tr.newDoc.toString();
-    const normalized = toEditor(formatted, config);
+    const normalized = toEditor(formatted, plugin.settings);
     if (normalized === formatted) return tr;
 
     // The formatter's text is what belongs on disk. The editor shows the normalized form of it.
-    plugin.baselines.set(file.path, buildBaseline(formatted, normalized));
+    plugin.baselines.set(view, buildBaseline(formatted, normalized));
 
     ignoreCursorMoves = true;
     setTimeout(() => {
       ignoreCursorMoves = false;
       // If the editor text didn't change, nothing else would trigger a save
-      const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-      if (view?.file?.path === file.path) view.requestSave();
+      view.requestSave();
     }, 0);
 
     return [
@@ -81,15 +78,11 @@ export function normalizeReplacedDocument(plugin: CommonMarkLivePreviewPlugin): 
  * Show a formatter's output for a file. The text itself is remembered as the
  * file's disk text, the editor gets the editor form of it.
  */
-export function showFormatted(
-  plugin: CommonMarkLivePreviewPlugin,
-  editor: EditorView,
-  file: TFile,
-  formatted: string
-): void {
-  const config = plugin.getConfigForFile(file);
-  const text = config ? toEditor(formatted, config) : formatted;
-  if (config) plugin.baselines.set(file.path, buildBaseline(formatted, text));
+export function showFormatted(plugin: CommonMarkLivePreviewPlugin, view: MarkdownView, formatted: string): void {
+  const editor = (view.editor as any).cm as EditorView;
+  const shown = plugin.baselines.has(view);
+  const text = shown ? toEditor(formatted, plugin.settings) : formatted;
+  if (shown) plugin.baselines.set(view, buildBaseline(formatted, text));
   editor.dispatch({
     changes: lineChanges(editor.state.doc.toString(), text),
     annotations: ownChange.of(true),

@@ -4,14 +4,17 @@ import type { CommonMarkLivePreviewSettings } from "./settings";
 import type { Baseline } from "./baseline";
 import { formatOnManualSave } from "./format";
 import { normalizeReplacedDocument } from "./normalize";
-import { patchMarkdownView } from "./patch";
+import { patchSourceMode, sourceMode } from "./patch";
 import type { TransformConfig } from "./transform";
 
 export default class CommonMarkLivePreviewPlugin extends Plugin {
   settings: CommonMarkLivePreviewSettings = DEFAULT_SETTINGS;
 
-  /** Per file path: how the file looked on disk next to what the editor shows for it. */
-  readonly baselines = new Map<string, Baseline>();
+  /** How each view's file looked on disk next to what the editor shows for it. */
+  readonly baselines = new WeakMap<MarkdownView, Baseline>();
+
+  /** Whether Obsidian is putting a file's text in the editor, already in the editor form. */
+  isSettingText = false;
 
   private unpatch: (() => void) | null = null;
 
@@ -20,47 +23,40 @@ export default class CommonMarkLivePreviewPlugin extends Plugin {
     this.addSettingTab(new CommonMarkLivePreviewSettingTab(this.app, this));
 
     // Apply monkey-patches
-    this.unpatch = patchMarkdownView(this);
+    this.unpatch = patchSourceMode(this);
     this.registerEditorExtension(normalizeReplacedDocument(this));
     this.register(formatOnManualSave(this));
-
-    this.registerEvent(
-      this.app.vault.on("rename", (file, oldPath) => {
-        const baseline = this.baselines.get(oldPath);
-        if (baseline) {
-          this.baselines.delete(oldPath);
-          this.baselines.set(file.path, baseline);
-        }
-      })
-    );
-    this.registerEvent(this.app.vault.on("delete", (file) => this.baselines.delete(file.path)));
+    // Notes that were open before the plugin was turned on
+    if (this.app.workspace.layoutReady) this.refresh();
   }
 
-  async onunload(): Promise<void> {
-    // Force-save all open markdown files before removing the patch, so their
-    // on-disk text is written while the baselines are still known.
-    const leaves = this.app.workspace.getLeavesOfType("markdown");
-    for (const leaf of leaves) {
-      const view = leaf.view;
-      if (view instanceof MarkdownView) {
-        try {
-          await view.save();
-        } catch {
-          // Best effort — don't block unload
-        }
-      }
-    }
+  onunload(): void {
+    // Without the patch the next save writes what the editors have
+    const views = this.markdownViews().map((view) => ({ view, disk: sourceMode(view).get() }));
+    this.unpatch?.();
+    this.unpatch = null;
+    for (const { view, disk } of views) this.replaceText(view, disk);
+  }
 
-    // Remove monkey-patches
-    if (this.unpatch) {
-      this.unpatch();
-      this.unpatch = null;
-    }
-    this.baselines.clear();
+  /** Show the open notes again, after the settings changed. */
+  refresh(): void {
+    for (const view of this.markdownViews()) this.replaceText(view, sourceMode(view).get());
+  }
+
+  /** Put a note's disk text in the editor again. Clears the undo history, which has text in the previous form. */
+  private replaceText(view: MarkdownView, disk: string): void {
+    this.baselines.delete(view);
+    sourceMode(view).set(disk, true);
+  }
+
+  markdownViews(): MarkdownView[] {
+    const views = this.app.workspace.getLeavesOfType("markdown").map((leaf) => leaf.view);
+    return views.filter((view): view is MarkdownView => view instanceof MarkdownView && view.file !== null);
   }
 
   /**
-   * Determine how a file is shown. Returns null if the plugin is disabled for it.
+   * Determine how to show a file that is being loaded. Returns null if the plugin
+   * is disabled for it.
    *
    * Priority:
    * 1. Frontmatter `commonmark-live-preview: false` (per-file opt-out)

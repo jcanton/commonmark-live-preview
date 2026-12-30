@@ -36,6 +36,7 @@ export class CommonMarkLivePreviewSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
           this.plugin.settings.enabled = value;
           await this.plugin.saveSettings();
+          this.plugin.refresh();
         })
       );
 
@@ -50,6 +51,7 @@ export class CommonMarkLivePreviewSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.listIndent).onChange(async (value) => {
           this.plugin.settings.listIndent = value;
           await this.plugin.saveSettings();
+          this.plugin.refresh();
         })
       );
 
