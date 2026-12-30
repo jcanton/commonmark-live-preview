@@ -64,6 +64,11 @@ function isTableSeparator(line: string): boolean {
   return /^[ ]{0,3}\|?[ :-]*-{3,}[ :-]*(\|[ :-]*-{3,}[ :-]*)*\|?\s*$/.test(line);
 }
 
+/** Images or other embeds with a line of their own, which keep it although CommonMark would join it. */
+function isImageLine(line: string): boolean {
+  return /^\s*(!(\[\[[^\]]+\]\]|\[[^\]]*\]\([^()]*(\([^()]*\)[^()]*)*\))\s*)+$/.test(line);
+}
+
 /** Blockquote prefix: > optionally followed by space. */
 const BLOCKQUOTE_RE = /^[ ]{0,3}>([ ]?)/;
 function blockquotePrefix(line: string): { rest: string; prefix: string } | null {
@@ -342,6 +347,14 @@ function unwrapLines(
         while (i <= last) emitLine(lines[i++]);
         continue;
       }
+    }
+
+    // --- Image on its own line ---
+    if (isImageLine(effective)) {
+      inTable = false;
+      emitLine(effective);
+      i++;
+      continue;
     }
 
     // --- ATX heading ---

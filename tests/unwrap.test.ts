@@ -432,3 +432,19 @@ describe("math, comments and Templater code", () => {
     assert.equal(unwrap(input), input.replace("c\nd", "c d"));
   });
 });
+
+describe("images on their own line", () => {
+  it("keeps them apart from the text around them", () => {
+    const input = "a\nb\n![[one.png|300]]\nc\nd\n![alt](two_(1).png)\n![[x.png]] ![[y.png]]\n";
+    assert.equal(unwrap(input), input.replace("a\nb", "a b").replace("c\nd", "c d"));
+  });
+
+  it("does so in lists and callouts", () => {
+    const input = "- a\n  ![[one.png]]\n\n> [!note] Title\n> ![[two.png]]\n> text\n";
+    assert.equal(unwrap(input), input);
+  });
+
+  it("still joins images within text", () => {
+    assert.equal(unwrap("see ![[one.png]]\nand ![[two.png]] here\n"), "see ![[one.png]] and ![[two.png]] here\n");
+  });
+});
